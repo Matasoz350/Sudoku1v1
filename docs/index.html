@@ -3,6 +3,7 @@
 <body><header><a href="./" aria-label="Sudoku Duel home"><img class="brand-icon" src="./icons/duel-180.png" width="36" height="36" alt=""> Sudoku Duel</a><span id="modeTitle">Sudoku</span></header>
 <main>
 <section id="home"><div class="intro"><h1>Sudoku<br><em>Duel.</em></h1><p>Solve at your own pace or race a friend.</p><label class="difficulty">Puzzle difficulty<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Expert</option><option>Master</option><option>Extreme</option></select></label><div class="buttons"><button id="solo" class="alt">Play solo</button><button id="create">Challenge a friend <b>↗</b></button></div><form id="joinRoom"><label for="codeInput">Have a room code?</label><div><input id="codeInput" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><button>Join room</button></div></form></div><div id="poster" aria-hidden="true"></div></section>
+<section id="soloLoading" hidden><div class="card"><h1>Solo Sudoku</h1><p role="status">Opening your puzzle…</p></div></section>
 <section id="lobby" hidden><div class="card lounge">
 <div class="lounge-head"><h1>Match room</h1><span id="lobbyLevel" class="level"></span></div>
 <div class="seats" aria-live="polite">

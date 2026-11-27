@@ -1,13 +1,15 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const room = new URLSearchParams(location.search).get('room');
+const params = new URLSearchParams(location.search);
+const room = params.get('room');
+const soloRequested = params.has('solo');
 let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
 let pencil = false, sequence = 0, resultShown = false;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const now = () => Date.now() + offset;
 function screen(id) {
-  for (const name of ['home','lobby','race']) $(name).hidden = id !== name;
+  for (const name of ['home','soloLoading','lobby','race']) $(name).hidden = id !== name;
 }
 function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
@@ -186,7 +188,7 @@ function connect() {
   socket = new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,version:2,solo:new URLSearchParams(location.search).has('solo'),level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,version:2,solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
@@ -275,7 +277,8 @@ document.addEventListener('keydown', e => {
   if (step) { e.preventDefault(); choose(Math.min(80,Math.max(0,selected+step)),true); }
 });
 if (room) {
-  screen('lobby'); $('ready').disabled=true; $('invite').disabled=true;
+  screen(soloRequested ? 'soloLoading' : 'lobby');
+  $('ready').disabled=true; $('invite').disabled=true;
   $('wait').textContent='Connecting to the match…';
   if (location.hostname.endsWith('.github.io') && !window.SUDOKU_SERVER)
     status('Multiplayer setup is incomplete. Set the Worker URL in docs/config.js.');
