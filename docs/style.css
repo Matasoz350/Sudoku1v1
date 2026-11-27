@@ -60,3 +60,7 @@ header a { display: inline-flex; align-items: center; gap: 10px; }
 #confirmSurrender h2 { margin: 0; letter-spacing: -.04em; }
 #confirmSurrender p { line-height: 1.5; }
 #confirmSurrender #giveUp { background: #893f45; }
+#pad button.complete { opacity: .36; text-decoration: line-through; text-decoration-thickness: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  #pad button { transition: opacity 150ms ease; }
+}

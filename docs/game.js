@@ -22,7 +22,21 @@ function edit(type, digit) {
   pending = ++sequence;
   send({ type, index:selected, digit, id:pending });
 }
-function move(digit) { edit(pencil ? 'note' : 'move', digit); }
+function move(digit) {
+  if (!$('pad').children[digit-1].disabled) edit(pencil ? 'note' : 'move', digit);
+}
+function markCompletedDigits(board, wrong) {
+  const counts = Array(10).fill(0);
+  board.forEach((digit, index) => {
+    if (digit && !wrong?.[index]) counts[digit]++;
+  });
+  for (let digit = 1; digit <= 9; digit++) {
+    const key = $('pad').children[digit-1];
+    const complete = counts[digit] === 9;
+    key.classList.toggle('complete', complete);
+    key.setAttribute('aria-label', complete ? digit+' complete, all nine placed' : String(digit));
+  }
+}
 function togglePencil() {
   pencil = !pencil;
   $('pencil').setAttribute('aria-pressed', String(pencil));
@@ -77,7 +91,7 @@ function tick() {
   $('penalty').textContent = remaining > 0 && state.winner === null ? 'Cooldown · '+formatTime(remaining)+' left' : '';
   $('undo').disabled = !playable() || !state.canUndo;
   $('erase').disabled = !playable() || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
-  for (const key of $('pad').children) key.disabled = !playable();
+  for (const key of $('pad').children) key.disabled = !playable() || key.classList.contains('complete');
 }
 function formatTime(seconds) {
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
@@ -125,6 +139,7 @@ function render(s) {
     }
   } else {
     screen('race');
+    markCompletedDigits(s.board, s.wrong);
     if (selected < 0) selected = s.board.findIndex(n => !n);
     const total = s.clues.filter(n => !n).length;
     $('mine').textContent = s.filled+' / '+total;
