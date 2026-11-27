@@ -1,1 +1,24 @@
 # Sudoku1v1
+
+Sudoku Duel is an invite-only two-player Sudoku race. Both players press Ready, see the same countdown, and receive the same puzzle. The server awards the win to the first player whose final correct entry it accepts. Each player gets a private board and a live count of their opponent’s correctly filled tiles.
+
+Every third wrong digit locks that player’s inputs for 10 seconds on the first penalty, 20 on the second, and 10 seconds longer each time. Refreshing or reconnecting in the same browser restores the seat, board and penalty. To play against yourself, use two different browser profiles or a private window.
+
+## Publish from this repository
+
+1. In Cloudflare Workers & Pages, create a Worker by importing this GitHub repository. Use the Free plan and select the main branch.
+2. Use the Worker name `sudoku-duel`. Leave the root directory at the repository root and the build command empty. Set the deploy command to `npx wrangler deploy`.
+3. Deploy, open the resulting workers.dev address, choose **Challenge a friend**, and copy the invite link. The Worker serves the web page and the multiplayer room at the same address.
+
+For a GitHub Pages address as well, set `window.SUDOKU_SERVER` in `docs/config.js` to your deployed Worker’s public HTTPS address. In GitHub Settings → Pages, publish from branch `main`, folder `/docs`. The server address is public and requires no API key.
+
+## Run locally
+
+With Node.js 22 or newer installed, run `npx wrangler dev` in the repository and open the local address it prints. Run `node --test` to check the competitive rules.
+
+## Project layout
+
+- `docs/` contains the responsive interface, keyboard controls and WebSocket client.
+- `server/race.mjs` deals randomized transformations of a unique-solution puzzle and applies the match rules.
+- `server/worker.mjs` handles room connections, keeps the solution on the server and saves state in a SQLite-backed Durable Object.
+- `wrangler.jsonc` configures the static files and the multiplayer service.
