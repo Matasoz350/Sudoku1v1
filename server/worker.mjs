@@ -33,21 +33,29 @@ export class RaceRoom {
         if (action.type !== 'join' || typeof action.key !== 'string' || !uuid.test(action.key))
           return ws.close(1008, 'Invalid player');
         if (!game && !action.create) return ws.close(1008, 'Room not found');
-        game ??= newRace();
+        game ??= newRace(action.level);
         seat = join(game, action.key);
         if (seat < 0) return ws.close(1008, 'Room is full');
-        ws.serializeAttachment({ seat });
+        ws.serializeAttachment({ seat, version: action.version === 2 ? 2 : 1 });
       } else if (action.type === 'sync') {
-        return ws.send(JSON.stringify(snapshot(game, seat, now)));
+        return ws.send(JSON.stringify({ ...this.view(ws, game, seat, now), ack: action.id }));
       } else if (!change(game, seat, action, now)) {
-        return ws.send(JSON.stringify(snapshot(game, seat, now)));
+        return ws.send(JSON.stringify({ ...this.view(ws, game, seat, now), ack: action.id }));
       }
       await this.ctx.storage.put('race', game);
       for (const peer of this.ctx.getWebSockets()) {
         const slot = peer.deserializeAttachment()?.seat;
-        if (slot !== undefined && peer.readyState === 1) peer.send(JSON.stringify(snapshot(game, slot, now)));
+        if (slot !== undefined && peer.readyState === 1) peer.send(JSON.stringify({ ...this.view(peer, game, slot, now), ack: peer === ws ? action.id : undefined }));
       }
     });
+  }
+  view(ws, game, seat, now) {
+    const view = snapshot(game, seat, now);
+    // Previously loaded clients cannot replace an occupied tile.
+    if (view.board && ws.deserializeAttachment()?.version !== 2) {
+      view.board = view.board.map((digit,index) => view.wrong[index] ? 0 : digit);
+    }
+    return view;
   }
   webSocketClose(ws, code) { if (ws.readyState < 2) ws.close(code === 1006 ? 1000 : code); }
 }

@@ -1,5 +1,5 @@
 // Permute a uniquely solvable puzzle by Sudoku-preserving symmetries.
-const clues = '530070000600195000098000060800060003400803001700020006060000280000419005000080079';
+import { puzzles } from './puzzles.mjs';
 const answer = '534678912672195348198342567859761423426853791713924856961537284287419635345286179';
 function shuffle(values) {
   for (let i = values.length - 1; i > 0; i--) {
@@ -11,14 +11,17 @@ function shuffle(values) {
 function units() {
   return shuffle([0,1,2]).flatMap(group => shuffle([0,1,2]).map(i => 3 * group + i));
 }
-function puzzle() {
+function puzzle(level) {
+  const seeds = puzzles[level];
+  const clues = seeds[Math.floor(Math.random() * seeds.length)];
   const digits = [0, ...shuffle([1,2,3,4,5,6,7,8,9])];
   const rows = units(), cols = units(), transpose = Math.random() < 0.5;
   const indices = rows.flatMap(r => cols.map(c => transpose ? c * 9 + r : r * 9 + c));
   return { clues: indices.map(i => digits[clues[i]]), solution: indices.map(i => digits[answer[i]]) };
 }
-export function newRace() {
-  return { ...puzzle(), players: [], start: 0, end: 0, winner: null };
+export function newRace(requestedLevel) {
+  const level = typeof requestedLevel === 'string' && Object.hasOwn(puzzles, requestedLevel) ? requestedLevel : 'Medium';
+  return { ...puzzle(level), level, players: [], start: 0, end: 0, winner: null };
 }
 export function join(game, key) {
   let seat = game.players.findIndex(p => p.key === key);
@@ -33,23 +36,61 @@ export function change(game, seat, action, now) {
     if (game.players.length === 2 && game.players.every(x => x.ready)) game.start = now + 3000;
     return true;
   }
-  const { index, digit } = action;
-  if (action.type !== 'move' || !game.start || now < game.start || game.winner !== null || now < p.until ||
-      !Number.isInteger(index) || index < 0 || index > 80 || p.board[index] ||
-      !Number.isInteger(digit) || digit < 1 || digit > 9) return false;
-  if (digit === game.solution[index]) {
-    p.board[index] = digit;
-    p.filled++;
-    if (p.board.every(Boolean)) { game.winner = seat; game.end = now; }
-  } else if (++p.mistakes === 3) {
-    p.mistakes = 0;
-    p.until = now + 10000 * ++p.penalties;
+  if (!game.start || now < game.start || game.winner !== null || now < p.until) return false;
+  p.notes ??= Array(81).fill(0);
+  p.history ??= [];
+  const { digit } = action;
+  let index = action.index;
+  if (action.type === 'undo') {
+    const last = p.history.pop();
+    if (!last) return false;
+    index = last.index;
+    p.board[index] = last.value;
+    p.notes[index] = last.notes;
+  } else {
+    if (!Number.isInteger(index) || index < 0 || index > 80 || game.clues[index]) return false;
+    const value = p.board[index], notes = p.notes[index];
+    if (action.type === 'erase') {
+      if (!value && !notes) return false;
+      p.board[index] = 0;
+      p.notes[index] = 0;
+    } else {
+      if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
+      if (action.type === 'note' && !value) {
+        p.notes[index] ^= 1 << digit;
+      } else if (action.type === 'move' && value !== digit) {
+        p.board[index] = digit;
+        p.notes[index] = 0;
+        if (digit !== game.solution[index] && ++p.mistakes === 3) {
+          p.mistakes = 0;
+          p.until = now + penaltySeconds(++p.penalties) * 1000;
+        }
+      } else return false;
+    }
+    p.history.push({ index, value, notes });
+    if (p.history.length > 256) p.history.shift();
+  }
+  p.filled = p.board.reduce((sum, value, i) => sum + Number(!game.clues[i] && value === game.solution[i]), 0);
+  if (p.board.every((value,i) => value === game.solution[i])) {
+    game.winner = seat;
+    game.end = now;
   }
   return true;
 }
+const durations = [10,30,60,90,120,180,240,300,600,900,1200];
+export function penaltySeconds(round) {
+  return durations[round - 1] ?? 1200 + (round - durations.length) * 300;
+}
 export function snapshot(game, seat, now) {
   const me = game.players[seat], other = game.players[1-seat];
-  return { seat, serverTime: now, start: game.start, end: game.end, winner: game.winner,
+  const visible = game.start && now >= game.start;
+  const stats = game.winner === null ? null : game.players.map(p => ({
+    filled: p.filled, mistakes: p.penalties * 3 + p.mistakes, penalties: p.penalties
+  }));
+  return { seat, level: game.level ?? 'Classic', stats,
+    notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
+    wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
+    serverTime: now, start: game.start, end: game.end, winner: game.winner,
     ready: me.ready, joined: !!other, otherReady: !!other?.ready, otherFilled: other?.filled ?? 0,
     filled: me.filled, mistakes: me.mistakes, until: me.until, penalties: me.penalties,
     clues: game.start && now >= game.start ? game.clues : null,

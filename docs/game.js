@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const room = new URLSearchParams(location.search).get('room');
 let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
+let pencil = false, sequence = 0, resultShown = false;
 const now = () => Date.now() + offset;
 function screen(id) {
   for (const name of ['home','lobby','race']) $(name).hidden = id !== name;
@@ -13,10 +14,17 @@ function status(message) { $('status').textContent = message; }
 function playable() {
   return online && state?.board && state.winner === null && now() >= state.until && !pending;
 }
-function move(digit) {
-  if (!playable() || selected < 0 || state.board[selected]) return;
-  pending = true;
-  send({ type:'move', index:selected, digit });
+function edit(type, digit) {
+  if (!playable()) return;
+  if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
+  pending = ++sequence;
+  send({ type, index:selected, digit, id:pending });
+}
+function move(digit) { edit(pencil ? 'note' : 'move', digit); }
+function togglePencil() {
+  pencil = !pencil;
+  $('pencil').setAttribute('aria-pressed', String(pencil));
+  $('mode').textContent = pencil ? 'On' : 'Off';
 }
 function choose(index, focus = false) {
   selected = index;
@@ -27,11 +35,29 @@ function paintBoard() {
   if (!state?.board) return;
   for (let i=0; i<81; i++) {
     const cell = $('grid').children[i];
-    cell.textContent = state.board[i] || '';
+    const value = state.board[i], marks = state.notes?.[i] || 0;
+    const peer = selected >= 0 && (i%9 === selected%9 || Math.floor(i/9) === Math.floor(selected/9) ||
+      (Math.floor(i/27) === Math.floor(selected/27) && Math.floor(i%9/3) === Math.floor(selected%9/3)));
+    const same = !!value && value === state.board[selected];
     cell.classList.toggle('given', !!state.clues[i]);
-    cell.classList.toggle('peer', selected >= 0 && (i%9 === selected%9 || Math.floor(i/9) === Math.floor(selected/9)));
+    cell.classList.toggle('peer', peer);
+    cell.classList.toggle('same', same);
+    cell.classList.toggle('wrong', !!state.wrong?.[i]);
+    cell.classList.toggle('conflict', i !== selected && peer && same && (state.wrong?.[selected] || state.wrong?.[i]));
     cell.classList.toggle('selected', i === selected);
-    cell.setAttribute('aria-label', 'Row '+(1+Math.floor(i/9))+', column '+(1+i%9)+', '+(state.board[i] || 'empty'));
+    const label = [];
+    if (marks && !value) {
+      const notes = document.createElement('span');
+      notes.className = 'notes';
+      for (let d=1; d<=9; d++) {
+        const mark = document.createElement('span');
+        if (marks & (1 << d)) { mark.textContent = d; label.push(d); }
+        notes.append(mark);
+      }
+      cell.replaceChildren(notes);
+    } else cell.textContent = value || '';
+    cell.setAttribute('aria-label', 'Row '+(1+Math.floor(i/9))+', column '+(1+i%9)+', '+
+      (value || (marks ? 'notes '+label.join(', ') : 'empty'))+(state.wrong?.[i] ? ', incorrect' : ''));
   }
 }
 function tick() {
@@ -46,12 +72,37 @@ function tick() {
   const elapsed = Math.max(0, Math.floor(((state.end || t)-state.start)/1000));
   $('clock').textContent = Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
   const remaining = Math.ceil((state.until-t)/1000);
-  $('penalty').textContent = remaining > 0 && state.winner === null ? 'Cooldown · '+remaining+'s left' : '';
+  $('penalty').textContent = remaining > 0 && state.winner === null ? 'Cooldown · '+formatTime(remaining)+' left' : '';
+  $('undo').disabled = !playable() || !state.canUndo;
+  $('erase').disabled = !playable() || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
   for (const key of $('pad').children) key.disabled = !playable();
+}
+function formatTime(seconds) {
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+function showResult(s, total) {
+  if (resultShown || !s.stats) return;
+  resultShown = true;
+  $('resultLevel').textContent = s.level+' · Final result';
+  $('outcome').textContent = s.winner === s.seat ? 'You won!' : 'Your opponent won.';
+  $('resultTime').textContent = 'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
+  for (const [name,key] of [['Correct tiles','filled'],['Mistakes','mistakes'],['Cooldowns','penalties']]) {
+    const row = document.createElement('tr');
+    const heading = document.createElement('th');
+    heading.scope = 'row'; heading.textContent = name; row.append(heading);
+    for (const seat of [s.seat, 1-s.seat]) {
+      const cell = document.createElement('td');
+      cell.textContent = s.stats[seat][key]+(key === 'filled' ? ' / '+total : '');
+      row.append(cell);
+    }
+    $('stats').append(row);
+  }
+  $('result').showModal();
 }
 function render(s) {
   const previous = state;
-  state = s; offset = s.serverTime-Date.now(); pending = false;
+  state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
+  $('lobbyLevel').textContent = $('raceLevel').textContent = s.level+' puzzle';
   if (!s.board) {
     screen('lobby');
     $('wait').textContent = !s.joined ? 'Waiting for your opponent…' : s.ready ? 'Waiting for your opponent to get ready…' : 'Opponent joined. Ready when you are.';
@@ -73,6 +124,7 @@ function render(s) {
     if (s.winner !== null) {
       status(s.winner === s.seat ? 'You won the duel!' : 'Your opponent finished first.');
       $('again').hidden = false;
+      showResult(s,total);
     }
     paintBoard();
   }
@@ -88,7 +140,7 @@ function connect() {
   socket = new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,version:2,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
@@ -100,15 +152,21 @@ function connect() {
 }
 $('create').onclick = () => {
   const id = crypto.randomUUID(); sessionStorage.setItem('duel-create',id);
+  sessionStorage.setItem('duel-level',$('difficulty').value);
   location.search='?room='+id;
 };
 $('invite').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $('copied').textContent='Invite copied.'; }
   catch { $('copied').textContent='Share this address: '+location.href; }
 };
+$('undo').onclick = () => edit('undo');
+$('erase').onclick = () => edit('erase');
+$('pencil').onclick = togglePencil;
+$('review').onclick = () => $('result').close();
 $('ready').onclick = () => send({type:'ready'});
 for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';
+  cell.onfocus=()=>{ if (selected !== i) choose(i); };
   cell.onclick=()=>choose(i); $('grid').append(cell);
   const art=document.createElement('span');
   art.textContent='070000309050600000601000570000070050000508000020060000087000106000003020209000080'[i].replace('0','');
@@ -120,7 +178,13 @@ for (let d=1;d<=9;d++) {
   key.onclick=()=>move(d); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if (!state?.board || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!state?.board || state.winner !== null || e.altKey) return;
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
+    return;
+  }
+  if (e.key.toLowerCase() === 'p' && !e.repeat) togglePencil();
+  if (['Delete','Backspace'].includes(e.key)) { e.preventDefault(); edit('erase'); }
   if (/^[1-9]$/.test(e.key) && !e.repeat) move(Number(e.key));
   const step={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];
   if (step) { e.preventDefault(); choose(Math.min(80,Math.max(0,selected+step)),true); }

@@ -2,7 +2,7 @@
 
 Sudoku Duel is an invite-only two-player Sudoku race. Both players press Ready, see the same countdown, and receive the same puzzle. The server awards the win to the first player whose final correct entry it accepts. Each player gets a private board and a live count of their opponent’s correctly filled tiles.
 
-Every third wrong digit locks that player’s inputs for 10 seconds on the first penalty, 20 on the second, and 10 seconds longer each time. Refreshing or reconnecting in the same browser restores the seat, board and penalty. To play against yourself, use two different browser profiles or a private window.
+The host chooses Easy, Medium, Hard, Expert, Master or Extreme. Select a tile to highlight its row, column, box and matching digits. Incorrect entries stay red. Pencil toggles candidate digits, Erase clears a tile, and Undo restores an edit. Mistakes still count after undo. Every third mistake triggers a personal cooldown of 10s, 30s, 1m, 1m30s, 2m, 3m, 4m, 5m, 10m, 15m, then 20m and five additional minutes per penalty after that. The result dialog compares both players’ correct tiles, mistakes and cooldowns. Refreshing or reconnecting in the same browser restores the seat, board and penalty. To play against yourself, use two different browser profiles or a private window.
 
 ## Publish from this repository
 
@@ -19,6 +19,6 @@ With Node.js 22 or newer installed, run `npx wrangler dev` in the repository and
 ## Project layout
 
 - `docs/` contains the responsive interface, keyboard controls and WebSocket client.
-- `server/race.mjs` deals randomized transformations of a unique-solution puzzle and applies the match rules.
+- `server/race.mjs` deals randomized transformations of unique-solution puzzles and applies the match rules.
 - `server/worker.mjs` handles room connections, keeps the solution on the server and saves state in a SQLite-backed Durable Object.
 - `wrangler.jsonc` configures the static files and the multiplayer service.

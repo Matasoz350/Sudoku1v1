@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newRace,join,change,snapshot} from '../server/race.mjs';
+import {newRace,join,change,snapshot,penaltySeconds} from '../server/race.mjs';
 test('two seats, synchronized start, individual cooldowns, private progress and one winner',()=>{
   const g=newRace();
   assert.equal(join(g,'a'),0); assert.equal(join(g,'b'),1);
@@ -12,16 +12,38 @@ test('two seats, synchronized start, individual cooldowns, private progress and 
   const action=(seat,digit)=>change(g,seat,{type:'move',index:i,digit},t);
   const wrong=g.solution[i]%9+1;
   for(let round=1;round<=2;round++) {
-    for(let n=0;n<3;n++) assert.ok(action(0,wrong));
-    assert.equal(g.players[0].until,t+10000*round);
+    for(let n=0;n<3;n++) {
+      const guess=g.players[0].board[i]===wrong ? (g.solution[i]+1)%9+1 : wrong;
+      assert.ok(action(0,guess));
+    }
+    assert.equal(g.players[0].until,t+penaltySeconds(round)*1000);
     assert.equal(action(0,g.solution[i]),false);
     if(round===1) assert.ok(action(1,g.solution[i]));
     assert.equal(join(g,'a'),0); t=g.players[0].until;
   }
   const view=snapshot(g,0,t);
-  assert.equal(view.otherFilled,1); assert.equal(view.board[i],0);
+  assert.equal(view.otherFilled,1); assert.ok(view.wrong[i]);
   assert.ok(!('solution' in view));
   for(let j=0;j<81;j++) if(!g.clues[j]) assert.ok(change(g,0,{type:'move',index:j,digit:g.solution[j]},t));
   assert.equal(g.winner,0); assert.equal(action(1,wrong),false);
   assert.equal(snapshot(g,1,t).winner,0);
+});
+test('notes, corrections, erasing, undo and finish statistics',()=>{
+  const g=newRace('Expert');
+  join(g,'a'); join(g,'b'); g.start=1;
+  const index=g.clues.indexOf(0), digit=g.solution[index], wrong=digit%9+1;
+  const edit=(type,value)=>change(g,0,{type,index,digit:value},100);
+  assert.ok(edit('note',9)); assert.ok(edit('note',1)); assert.ok(edit('note',1));
+  assert.ok(edit('move',wrong)); assert.ok(snapshot(g,0,100).wrong[index]);
+  assert.equal(snapshot(g,1,100).board[index],0);
+  assert.ok(edit('undo')); assert.equal(snapshot(g,0,100).notes[index],1<<9);
+  assert.equal(g.players[0].mistakes,1);
+  assert.ok(edit('move',digit)); assert.equal(snapshot(g,1,100).otherFilled,1);
+  assert.ok(edit('erase')); assert.equal(snapshot(g,1,100).otherFilled,0);
+  assert.ok(edit('undo')); assert.equal(snapshot(g,1,100).otherFilled,1);
+  for(let j=0;j<81;j++)if(!g.players[0].board[j])change(g,0,{type:'move',index:j,digit:g.solution[j]},100);
+  const stats=snapshot(g,1,100).stats;
+  assert.equal(stats[0].mistakes,1); assert.equal(stats[1].filled,0);
+  assert.equal(edit('undo'),false);
+  assert.deepEqual(Array.from({length:13},(_,i)=>penaltySeconds(i+1)),[10,30,60,90,120,180,240,300,600,900,1200,1500,1800]);
 });
