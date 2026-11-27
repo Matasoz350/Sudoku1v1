@@ -36,7 +36,14 @@ export function change(game, seat, action, now) {
     if (game.players.length === 2 && game.players.every(x => x.ready)) game.start = now + 3000;
     return true;
   }
-  if (!game.start || now < game.start || game.winner !== null || now < p.until) return false;
+  if (!game.start || now < game.start || game.winner !== null) return false;
+  if (action.type === 'surrender') {
+    game.winner = 1 - seat;
+    game.end = now;
+    game.reason = 'surrender';
+    return true;
+  }
+  if (now < p.until) return false;
   p.notes ??= Array(81).fill(0);
   p.history ??= [];
   const { digit } = action;
@@ -87,7 +94,7 @@ export function snapshot(game, seat, now) {
   const stats = game.winner === null ? null : game.players.map(p => ({
     filled: p.filled, mistakes: p.penalties * 3 + p.mistakes, penalties: p.penalties
   }));
-  return { seat, level: game.level ?? 'Classic', stats,
+  return { seat, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start, end: game.end, winner: game.winner,

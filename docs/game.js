@@ -87,7 +87,8 @@ function showResult(s, total) {
   resultShown = true;
   $('resultLevel').textContent = s.level+' · Final result';
   $('outcome').textContent = s.winner === s.seat ? 'You won!' : 'Your opponent won.';
-  $('resultTime').textContent = 'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
+  const explanation = s.reason === 'surrender' ? (s.winner === s.seat ? 'Your opponent surrendered. ' : 'You surrendered. ') : '';
+  $('resultTime').textContent = explanation+'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
   for (const [name,key] of [['Correct tiles','filled'],['Mistakes','mistakes'],['Cooldowns','penalties']]) {
     const row = document.createElement('tr');
     const heading = document.createElement('th');
@@ -101,12 +102,19 @@ function showResult(s, total) {
   }
   $('result').showModal();
 }
+function seatStatus(id, joined, ready) {
+  const label = $(id);
+  label.textContent = ready ? '✓ Ready' : joined ? 'Joined' : 'Waiting to join';
+  label.parentElement.dataset.state = ready ? 'ready' : joined ? 'joined' : 'waiting';
+}
 function render(s) {
   const previous = state;
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
   $('lobbyLevel').textContent = $('raceLevel').textContent = s.level+' puzzle';
   if (!s.board) {
     screen('lobby');
+    seatStatus('mySeat',true,s.ready);
+    seatStatus('otherSeat',s.joined,s.otherReady);
     $('wait').textContent = !s.joined ? 'Waiting for your opponent…' : s.ready ? 'Waiting for your opponent to get ready…' : 'Opponent joined. Ready when you are.';
     $('ready').disabled = s.ready || !s.joined;
     $('ready').textContent = s.ready ? 'Ready ✓' : 'Ready to race';
@@ -127,8 +135,10 @@ function render(s) {
     $('errors').textContent = s.mistakes+' / 3';
     if (previous && (s.mistakes > previous.mistakes || s.penalties > previous.penalties)) status('Incorrect digit. Try that tile again.');
     if (previous && s.filled > previous.filled) status('');
+    $('surrender').hidden = s.winner !== null;
     if (s.winner !== null) {
-      status(s.winner === s.seat ? 'You won the duel!' : 'Your opponent finished first.');
+      if ($('confirmSurrender').open) $('confirmSurrender').close();
+      status(s.winner === s.seat ? 'You won the duel!' : (s.reason === 'surrender' ? 'You surrendered.' : 'Your opponent finished first.'));
       $('again').hidden = false;
       showResult(s,total);
     }
@@ -150,7 +160,7 @@ function connect() {
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
-    online=false; pending=false; $('ready').disabled=true;
+    online=false; pending=false; if ($('confirmSurrender').open) $('confirmSurrender').close(); $('ready').disabled=true;
     if (event.code === 1008) {
       if (event.reason === 'Code already in use') { createRoom(); return; }
       screen('home');
@@ -191,6 +201,14 @@ $('invite').onclick = async () => {
 $('undo').onclick = () => edit('undo');
 $('erase').onclick = () => edit('erase');
 $('pencil').onclick = togglePencil;
+$('surrender').onclick = () => {
+  if (online && state?.winner === null) $('confirmSurrender').showModal();
+};
+$('keepPlaying').onclick = () => $('confirmSurrender').close();
+$('giveUp').onclick = () => {
+  if (online && state?.winner === null) send({type:'surrender'});
+  $('confirmSurrender').close();
+};
 $('review').onclick = () => $('result').close();
 $('ready').onclick = () => send({type:'ready'});
 for (let i=0;i<81;i++) {
@@ -207,7 +225,7 @@ for (let d=1;d<=9;d++) {
   key.onclick=()=>move(d); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if (!state?.board || state.winner !== null || e.altKey) return;
+  if (!state?.board || state.winner !== null || $('confirmSurrender').open || e.altKey) return;
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;

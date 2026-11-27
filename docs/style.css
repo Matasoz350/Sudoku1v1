@@ -40,3 +40,23 @@ html { touch-action: manipulation; }
 #joinRoom button,#copyCode { background: #e1eadb; color: var(--ink); border: 0; padding: .65rem 1rem; border-radius: 8px; font-weight: 650; }
 #codePanel { margin: 1rem 0; padding: 1rem; border-radius: 12px; background: #eef3eb; }
 #roomCode { display: inline-block; font: 700 clamp(1.2rem,5vw,1.7rem) monospace; letter-spacing: .05em; margin: 0 .7rem .25rem 0; }
+header a { display: inline-flex; align-items: center; gap: 10px; }
+.brand-icon { border-radius: 10px; }
+.lounge { border-top: 5px solid var(--teal); box-shadow: 0 16px 48px #17372c0c; }
+.lounge-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.lounge-head .level { background: #edf2e9; padding: 6px 10px; border-radius: 999px; }
+.seats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.seat { display: grid; justify-items: start; gap: 7px; min-width: 0; padding: clamp(12px,3vw,22px); border: 1px solid #bccbc1; border-radius: 14px; background: #f4f6ee; }
+.avatar { display: grid; place-items: center; width: 36px; aspect-ratio: 1; border-radius: 11px; background: #cee5d8; color: #214d42; font: 700 1.2rem Georgia, serif; }
+.seat:nth-child(2) .avatar { background: #f4dfb3; color: #674c1d; }
+.seat strong { font-size: 1.15rem; }
+.seat-state { font-size: .85rem; color: #4b5c54; }
+.seat[data-state=waiting] { border-style: dashed; background: transparent; }
+.seat[data-state=ready] { background: #def1e5; border-color: #65a589; }
+.seat[data-state=ready] .seat-state { color: #185642; font-weight: 750; }
+#surrender { justify-self: start; background: transparent; color: #803b40; border: 1px solid #ceb8b7; border-radius: 8px; padding: 9px 14px; }
+#confirmSurrender { width: min(90vw,380px); margin: auto; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: #fffef9; color: var(--ink); box-shadow: 0 18px 60px #152f2938; }
+#confirmSurrender::backdrop { background: #142a269c; }
+#confirmSurrender h2 { margin: 0; letter-spacing: -.04em; }
+#confirmSurrender p { line-height: 1.5; }
+#confirmSurrender #giveUp { background: #893f45; }
