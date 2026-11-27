@@ -3,6 +3,8 @@ const $ = id => document.getElementById(id);
 const room = new URLSearchParams(location.search).get('room');
 let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
 let pencil = false, sequence = 0, resultShown = false;
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const now = () => Date.now() + offset;
 function screen(id) {
   for (const name of ['home','lobby','race']) $(name).hidden = id !== name;
@@ -109,6 +111,10 @@ function render(s) {
     $('ready').disabled = s.ready || !s.joined;
     $('ready').textContent = s.ready ? 'Ready ✓' : 'Ready to race';
     $('invite').disabled = false;
+    if (roomCodePattern.test(room)) {
+      $('roomCode').textContent = room.slice(0,4)+'–'+room.slice(4);
+      $('codePanel').hidden = false;
+    }
   } else {
     screen('race');
     if (selected < 0) selected = s.board.findIndex(n => !n);
@@ -145,15 +151,38 @@ function connect() {
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
     online=false; pending=false; $('ready').disabled=true;
-    if (event.code === 1008) { status(event.reason+'. Open a new invite or return home.'); return; }
+    if (event.code === 1008) {
+      if (event.reason === 'Code already in use') { createRoom(); return; }
+      screen('home');
+      history.replaceState(null,'',location.pathname);
+      status(event.reason+'. Check the code or create a new room.');
+      $('codeInput').focus(); return;
+    }
     status('Connection lost. Reconnecting…');
     clearTimeout(retry); retry=setTimeout(connect,2000);
   };
 }
-$('create').onclick = () => {
-  const id = crypto.randomUUID(); sessionStorage.setItem('duel-create',id);
-  sessionStorage.setItem('duel-level',$('difficulty').value);
+function createRoom() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const id = Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
+  if (!room || !$('home').hidden) sessionStorage.setItem('duel-level',$('difficulty').value);
   location.search='?room='+id;
+}
+$('create').onclick = createRoom;
+$('joinRoom').onsubmit = event => {
+  event.preventDefault();
+  const field = $('codeInput');
+  const code = field.value.toUpperCase().replace(/[\s–-]/g,'');
+  if (!roomCodePattern.test(code)) {
+    field.setCustomValidity('Enter the eight letters and numbers shown in the lobby.');
+    field.reportValidity(); return;
+  }
+  location.search = '?room='+code;
+};
+$('codeInput').oninput = () => $('codeInput').setCustomValidity('');
+$('copyCode').onclick = async () => {
+  try { await navigator.clipboard.writeText(room); $('copied').textContent = 'Room code copied.'; }
+  catch { $('copied').textContent = 'Share the room code shown above.'; }
 };
 $('invite').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $('copied').textContent='Invite copied.'; }

@@ -6,7 +6,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (!path.startsWith('/room/')) return env.ASSETS.fetch(request);
     const id = path.slice(6);
-    if (!uuid.test(id)) return new Response('Invalid room', { status: 400 });
+    if (!uuid.test(id) && !/^[A-HJ-NP-Z2-9]{8}$/.test(id)) return new Response('Invalid room', { status: 400 });
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
       return new Response('WebSocket required', { status: 426 });
     return env.ROOMS.get(env.ROOMS.idFromName(id)).fetch(request);
@@ -33,6 +33,8 @@ export class RaceRoom {
         if (action.type !== 'join' || typeof action.key !== 'string' || !uuid.test(action.key))
           return ws.close(1008, 'Invalid player');
         if (!game && !action.create) return ws.close(1008, 'Room not found');
+        if (game && action.create && !game.players.some(player => player.key === action.key))
+          return ws.close(1008, 'Code already in use');
         game ??= newRace(action.level);
         seat = join(game, action.key);
         if (seat < 0) return ws.close(1008, 'Room is full');
