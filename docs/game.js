@@ -10,7 +10,7 @@ function screen(id) {
   for (const name of ['home','lobby','race']) $(name).hidden = id !== name;
 }
 function send(message) {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
 }
 function status(message) { $('status').textContent = message; }
 function playable() {
@@ -100,14 +100,17 @@ function showResult(s, total) {
   if (resultShown || !s.stats) return;
   resultShown = true;
   $('resultLevel').textContent = s.level+' · Final result';
-  $('outcome').textContent = s.winner === s.seat ? 'You won!' : 'Your opponent won.';
+  $('outcome').textContent = s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won!' : 'Your opponent won.';
   const explanation = s.reason === 'surrender' ? (s.winner === s.seat ? 'Your opponent surrendered. ' : 'You surrendered. ') : '';
   $('resultTime').textContent = explanation+'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
+  $('stats').replaceChildren();
+  $('opponentColumn').hidden = s.solo;
   for (const [name,key] of [['Correct tiles','filled'],['Mistakes','mistakes'],['Cooldowns','penalties']]) {
+    if (s.solo && key === 'penalties') continue;
     const row = document.createElement('tr');
     const heading = document.createElement('th');
     heading.scope = 'row'; heading.textContent = name; row.append(heading);
-    for (const seat of [s.seat, 1-s.seat]) {
+    for (const seat of (s.solo ? [s.seat] : [s.seat, 1-s.seat])) {
       const cell = document.createElement('td');
       cell.textContent = s.stats[seat][key]+(key === 'filled' ? ' / '+total : '');
       row.append(cell);
@@ -123,6 +126,15 @@ function seatStatus(id, joined, ready) {
 }
 function render(s) {
   const previous = state;
+  if (previous && previous.round !== s.round) {
+    $('result').close(); $('again').hidden = true;
+    selected = -1; pending = false; resultShown = false; status('');
+    if (pencil) togglePencil();
+  }
+  $('modeTitle').textContent = s.solo ? 'Solo' : '1 vs 1';
+  $('boardTitle').textContent = s.solo ? 'Solo Sudoku' : 'Match board';
+  $('opponentScore').hidden = s.solo;
+  $('mistakeLabel').textContent = s.solo ? 'Mistakes' : 'Mistakes this round';
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
   $('lobbyLevel').textContent = $('raceLevel').textContent = s.level+' puzzle';
   if (!s.board) {
@@ -147,13 +159,16 @@ function render(s) {
     for (const [id,value] of [['mybar',s.filled],['theirbar',s.otherFilled]]) {
       $(id).max=total; $(id).value=value;
     }
-    $('errors').textContent = s.mistakes+' / 3';
+    $('errors').textContent = s.solo ? s.mistakes : s.mistakes+' / 3';
     if (previous && (s.mistakes > previous.mistakes || s.penalties > previous.penalties)) status('Incorrect digit. Try that tile again.');
     if (previous && s.filled > previous.filled) status('');
-    $('surrender').hidden = s.winner !== null;
+    $('surrender').hidden = s.solo || s.winner !== null;
     if (s.winner !== null) {
       if ($('confirmSurrender').open) $('confirmSurrender').close();
-      status(s.winner === s.seat ? 'You won the duel!' : (s.reason === 'surrender' ? 'You surrendered.' : 'Your opponent finished first.'));
+      $('rematch').disabled = !s.solo && s.rematch;
+      $('rematch').textContent = s.solo ? 'Play again' : 'Rematch';
+      $('rematchStatus').textContent = s.rematch ? 'Waiting for your opponent to accept…' : s.otherRematch ? 'Your opponent wants a rematch.' : '';
+      status(s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won the duel!' : (s.reason === 'surrender' ? 'You surrendered.' : 'Your opponent finished first.'));
       $('again').hidden = false;
       showResult(s,total);
     }
@@ -171,7 +186,7 @@ function connect() {
   socket = new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,version:2,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,version:2,solo:new URLSearchParams(location.search).has('solo'),level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
@@ -187,13 +202,21 @@ function connect() {
     clearTimeout(retry); retry=setTimeout(connect,2000);
   };
 }
-function createRoom() {
+function createRoom(solo = false) {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
-  const id = Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
+  const id = solo ? crypto.randomUUID() : Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
   if (!room || !$('home').hidden) sessionStorage.setItem('duel-level',$('difficulty').value);
-  location.search='?room='+id;
+  location.search='?room='+id+(solo ? '&solo=1' : '');
 }
-$('create').onclick = createRoom;
+$('create').onclick = () => createRoom();
+$('solo').onclick = () => createRoom(true);
+$('again').onclick = () => $('result').showModal();
+$('rematch').onclick = () => {
+  if (state.solo) {
+    sessionStorage.setItem('duel-level', state.level);
+    createRoom(true);
+  } else if (online && !state.rematch) send({type:'rematch'});
+};
 $('joinRoom').onsubmit = event => {
   event.preventDefault();
   const field = $('codeInput');

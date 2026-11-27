@@ -35,7 +35,13 @@ export class RaceRoom {
         if (!game && !action.create) return ws.close(1008, 'Room not found');
         if (game && action.create && !game.players.some(player => player.key === action.key))
           return ws.close(1008, 'Code already in use');
-        game ??= newRace(action.level);
+        if (!game) {
+          game = newRace(action.level);
+          if (action.solo === true) {
+            game.solo = true;
+            game.start = now;
+          }
+        }
         seat = join(game, action.key);
         if (seat < 0) return ws.close(1008, 'Room is full');
         ws.serializeAttachment({ seat, version: action.version === 2 ? 2 : 1 });

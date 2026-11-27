@@ -26,18 +26,33 @@ export function newRace(requestedLevel) {
 export function join(game, key) {
   let seat = game.players.findIndex(p => p.key === key);
   if (seat >= 0) return seat;
-  if (game.players.length === 2) return -1;
+  if (game.players.length >= (game.solo ? 1 : 2)) return -1;
   return game.players.push({ key, ready: false, board: [...game.clues], filled: 0, mistakes: 0, penalties: 0, until: 0 }) - 1;
 }
 export function change(game, seat, action, now) {
   const p = game.players[seat];
+  const round = game.round ?? 1;
+  if (action.round !== undefined && action.round !== round) return false;
+  if (action.type === 'rematch') {
+    if (game.solo || game.winner === null || action.round !== round || p.rematch) return false;
+    p.rematch = true;
+    if (game.players.length === 2 && game.players.every(player => player.rematch)) {
+      const next = newRace(game.level);
+      for (const player of game.players) {
+        const slot = join(next, player.key);
+        next.players[slot].ready = true;
+      }
+      Object.assign(game, next, { round: round + 1, reason: null, start: now + 3000 });
+    }
+    return true;
+  }
   if (action.type === 'ready' && !p.ready) {
     p.ready = true;
     if (game.players.length === 2 && game.players.every(x => x.ready)) game.start = now + 3000;
     return true;
   }
   if (!game.start || now < game.start || game.winner !== null) return false;
-  if (action.type === 'surrender') {
+  if (action.type === 'surrender' && !game.solo) {
     game.winner = 1 - seat;
     game.end = now;
     game.reason = 'surrender';
@@ -68,7 +83,7 @@ export function change(game, seat, action, now) {
       } else if (action.type === 'move' && value !== digit) {
         p.board[index] = digit;
         p.notes[index] = 0;
-        if (digit !== game.solution[index] && ++p.mistakes === 3) {
+        if (digit !== game.solution[index] && ++p.mistakes === 3 && !game.solo) {
           p.mistakes = 0;
           p.until = now + penaltySeconds(++p.penalties) * 1000;
         }
@@ -94,7 +109,7 @@ export function snapshot(game, seat, now) {
   const stats = game.winner === null ? null : game.players.map(p => ({
     filled: p.filled, mistakes: p.penalties * 3 + p.mistakes, penalties: p.penalties
   }));
-  return { seat, level: game.level ?? 'Classic', stats, reason: game.reason,
+  return { seat, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start, end: game.end, winner: game.winner,

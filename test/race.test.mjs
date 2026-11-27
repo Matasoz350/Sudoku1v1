@@ -47,3 +47,26 @@ test('notes, corrections, erasing, undo and finish statistics',()=>{
   assert.equal(edit('undo'),false);
   assert.deepEqual(Array.from({length:13},(_,i)=>penaltySeconds(i+1)),[10,30,60,90,120,180,240,300,600,900,1200,1500,1800]);
 });
+test('rematch needs two distinct votes for the finished round',()=>{
+  const g=newRace('Hard');
+  join(g,'a'); join(g,'b'); g.start=10;
+  const vote={type:'rematch',round:1};
+  assert.equal(change(g,0,vote,20),false);
+  change(g,1,{type:'surrender'},30);
+  assert.ok(change(g,0,vote,40));
+  assert.equal(change(g,0,vote,41),false);
+  assert.equal(g.winner,0);
+  assert.ok(change(g,1,vote,50));
+  assert.equal(g.round,2); assert.equal(g.level,'Hard');
+  assert.equal(g.start,3050); assert.equal(g.winner,null);
+  assert.deepEqual(g.players.map(p=>p.key),['a','b']);
+  assert.equal(change(g,0,{type:'surrender',round:1},4000),false);
+});
+test('solo has a single seat and mistakes never cause a duel cooldown',()=>{
+  const g=newRace('Easy'); g.solo=true; g.start=10;
+  assert.equal(join(g,'a'),0); assert.equal(join(g,'b'),-1);
+  const index=g.clues.indexOf(0);
+  for(let i=0;i<4;i++) assert.ok(change(g,0,{type:'move',index,digit:(g.solution[index]+i)%9+1},20));
+  assert.equal(g.players[0].mistakes,4); assert.equal(g.players[0].until,0);
+  assert.equal(change(g,0,{type:'surrender'},30),false);
+});
