@@ -117,3 +117,7 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
   0%, 100% { opacity: 0; transform: scale(.35); border-radius: 35%; }
   27%, 72% { opacity: 1; transform: scale(1); border-radius: 0; }
 }
+
+#pausePanel:focus, #leavePanel:focus { outline: none; }
+#stay { box-shadow: 0 0 0 2px #fffef9, 0 0 0 4px var(--teal); }
+#stay:focus-visible { outline-offset: -5px; outline: 2px solid #fffef9; }

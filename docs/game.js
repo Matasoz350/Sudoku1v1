@@ -16,7 +16,18 @@ const room = params.get('room');
 const soloRequested = params.has('solo');
 let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
 let pencil = false, sequence = 0, resultShown = false;
-let editType;
+let editType, keypadTap;
+function playButtonTap() {
+  const ready = boardAudio.unlock();
+  if (ready) ready.then(() => boardAudio.play('correct'));
+  else boardAudio.play('correct');
+}
+document.addEventListener('pointerdown', event => {
+  if (event.target.closest('button:enabled, a[href]')) boardAudio.unlock();
+}, { capture: true });
+document.addEventListener('click', event => {
+  if (event.target.closest('button:enabled, a[href]')) playButtonTap();
+}, { capture: true });
 let moveIndex = -1, finishTimer = 0;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -31,17 +42,18 @@ function status(message) { $('status').textContent = message; }
 function playable() {
   return online && !state?.pause && state?.board && state.winner === null && now() >= state.until && !pending;
 }
-function edit(type, digit) {
+function edit(type, digit, tapped = false) {
   if (!playable()) return;
   if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
   boardAudio.unlock();
   editType = type;
+  keypadTap = tapped;
   moveIndex = type === 'move' ? selected : -1;
   pending = ++sequence;
   send({ type, index:selected, digit, id:pending });
 }
-function move(digit) {
-  if (!$('pad').children[digit-1].disabled) edit(pencil ? 'note' : 'move', digit);
+function move(digit, tapped = false) {
+  if (!$('pad').children[digit-1].disabled) edit(pencil ? 'note' : 'move', digit, tapped);
 }
 function markCompletedDigits(board, wrong) {
   const counts = Array(10).fill(0);
@@ -200,7 +212,7 @@ function render(s) {
   }
   const previous = state;
   if (pending && s.ack === pending && s.applied && s.round === previous?.round) {
-    if (editType === 'move') boardAudio.play(s.wrong[moveIndex] ? 'incorrect' : 'correct');
+    if (editType === 'move' && (s.wrong[moveIndex] || !keypadTap)) boardAudio.play(s.wrong[moveIndex] ? 'incorrect' : 'correct');
     if (editType === 'erase') boardAudio.play('erase');
     if (editType === 'undo') boardAudio.play('tool');
   }
@@ -377,7 +389,7 @@ for (let i=0;i<81;i++) {
 }
 for (let d=1;d<=9;d++) {
   const key=document.createElement('button'); key.textContent=d;
-  key.onclick=()=>move(d); $('pad').append(key);
+  key.onclick=()=>move(d, true); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
   if (!state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
