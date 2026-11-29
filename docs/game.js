@@ -5,6 +5,7 @@ const room = params.get('room');
 const soloRequested = params.has('solo');
 let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
 let pencil = false, sequence = 0, resultShown = false;
+let editType;
 let moveIndex = -1, finishTimer = 0;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -22,6 +23,8 @@ function playable() {
 function edit(type, digit) {
   if (!playable()) return;
   if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
+  boardAudio.unlock();
+  editType = type;
   moveIndex = type === 'move' ? selected : -1;
   pending = ++sequence;
   send({ type, index:selected, digit, id:pending });
@@ -70,12 +73,19 @@ function completionWave(s, origin) {
   }
   return duration;
 }
+async function pencilPressed() {
+  const ready = boardAudio.unlock();
+  togglePencil();
+  await ready;
+  boardAudio.play('tool');
+}
 function togglePencil() {
   pencil = !pencil;
   $('pencil').setAttribute('aria-pressed', String(pencil));
   $('mode').textContent = pencil ? 'On' : 'Off';
 }
 function choose(index, focus = false) {
+  boardAudio.unlock();
   selected = index;
   paintBoard();
   if (focus) $('grid').children[index].focus();
@@ -178,6 +188,11 @@ function render(s) {
     return;
   }
   const previous = state;
+  if (pending && s.ack === pending && s.applied && s.round === previous?.round) {
+    if (editType === 'move') boardAudio.play(s.wrong[moveIndex] ? 'incorrect' : 'correct');
+    if (editType === 'erase') boardAudio.play('erase');
+    if (editType === 'undo') boardAudio.play('tool');
+  }
   const placed = pending && s.ack === pending && previous?.round === s.round &&
     s.filled === previous.filled + 1 ? moveIndex : -1;
   if (previous && previous.round !== s.round) {
@@ -314,7 +329,7 @@ $('invite').onclick = async () => {
 };
 $('undo').onclick = () => edit('undo');
 $('erase').onclick = () => edit('erase');
-$('pencil').onclick = togglePencil;
+$('pencil').onclick = pencilPressed;
 $('pauseGame').onclick = () => send({type:'pause'});
 $('resumeGame').onclick = () => {
   if (state?.pause) send({type:'resume',pauseAt:state.pause.at});
@@ -359,7 +374,7 @@ document.addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;
   }
-  if (e.key.toLowerCase() === 'p' && !e.repeat) togglePencil();
+  if (e.key.toLowerCase() === 'p' && !e.repeat) pencilPressed();
   if (['Delete','Backspace'].includes(e.key)) { e.preventDefault(); edit('erase'); }
   if (/^[1-9]$/.test(e.key) && !e.repeat) move(Number(e.key));
   const step={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];

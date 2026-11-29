@@ -1,0 +1,66 @@
+'use strict';
+
+// Short, synthesized interaction sounds. Start the audio session during a gesture
+// so a later server confirmation can play its cue on mobile Safari.
+const boardAudio = (() => {
+  let context;
+  function unlock() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    context ??= new Audio();
+    if (context.state !== 'running') return context.resume().catch(() => {});
+  }
+  function tone(frequency, endFrequency, duration, volume, start) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.frequency.setValueAtTime(frequency, start);
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+  function brush(duration, frequency, volume, start) {
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const t = i / data.length;
+      data[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t) ** 2 *
+        (0.65 + 0.35 * Math.cos(t * 19)) * volume;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(frequency, start);
+    filter.frequency.exponentialRampToValueAtTime(frequency * 0.78, start + duration);
+    filter.Q.value = 1.2;
+    source.connect(filter).connect(context.destination);
+    source.start(start);
+  }
+  function play(cue) {
+    if (context?.state !== 'running') return;
+    const t = context.currentTime;
+    switch (cue) {
+      case 'correct':
+        tone(398, 360, 0.035, 0.23, t);
+        tone(1480, 1430, 0.028, 0.17, t);
+        break;
+      case 'incorrect':
+        tone(212, 203, 0.095, 0.26, t);
+        tone(635, 611, 0.084, 0.16, t);
+        break;
+      case 'erase':
+        brush(0.19, 9300, 0.27, t);
+        break;
+      case 'tool':
+        tone(505, 435, 0.034, 0.13, t);
+        tone(3250, 2940, 0.026, 0.09, t);
+        brush(0.025, 3650, 0.23, t);
+        break;
+    }
+  }
+  return { unlock, play };
+})();

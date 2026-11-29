@@ -53,7 +53,7 @@ export class RaceRoom {
       await this.ctx.storage.put('race', game);
       for (const peer of this.ctx.getWebSockets()) {
         const slot = peer.deserializeAttachment()?.seat;
-        if (slot !== undefined && peer.readyState === 1) peer.send(JSON.stringify({ ...this.view(peer, game, slot, now), ack: peer === ws ? action.id : undefined }));
+        if (slot !== undefined && peer.readyState === 1) peer.send(JSON.stringify({ ...this.view(peer, game, slot, now), applied: peer === ws && action.id !== undefined, ack: peer === ws ? action.id : undefined }));
       }
     });
   }
