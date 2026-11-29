@@ -32,6 +32,17 @@ for (const format of ['single','elimination']) {
           }
           if (seat+1<spots) assert.equal(change(g,seat,{type:'undo',round},now),false);
         }
+        assert.equal(g.tournament.results.length,count);
+        assert.deepEqual(g.tournament.results.map(row=>row.seat),Array.from({length:count},(_,i)=>i));
+        if (spots > 1) {
+          assert.equal(change(g,count-1,{type:'roundReady',round},now),false);
+          for (let i=0;i<spots;i++) {
+            assert.equal(g.round ?? 1,round);
+            assert.ok(change(g,i,{type:'roundReady',round},now+1000));
+            assert.equal(change(g,i,{type:'roundReady',round},now+1000),false);
+          }
+          assert.equal(g.start,now+4000);
+        }
       }
       assert.equal(g.winner,0);
     });

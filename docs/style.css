@@ -183,3 +183,8 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 #playerName { flex:1; min-width:0; padding:10px; font:inherit; border:1px solid var(--line); border-radius:8px; user-select:text; -webkit-user-select:text; }
 #nameForm button { border:0; border-radius:8px; background:var(--teal); color:white; padding:8px 14px; }
 #standings li { overflow-wrap:anywhere; }
+
+#standings.results-list { grid-template-columns:1fr; }
+.results-list li { display:grid; grid-template-columns:1fr auto; gap:4px 12px; }
+.results-list small { grid-column:1/-1; color:#52645e; }
+.results-list li:first-child { background:#cee5d8; }

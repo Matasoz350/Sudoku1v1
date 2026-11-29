@@ -40,9 +40,28 @@ function advance(game, now) {
   if (active.length === 1 || (t.spots === 1 && t.qualified.length)) {
     game.winner = t.qualified[0] ?? active[0];
     game.end = now;
-    return;
-  }
-  if (t.qualified.length < Math.min(t.spots, active.length)) return;
+  } else if (t.qualified.length < Math.min(t.spots, active.length)) return;
+
+  const earlier = (t.results || []).filter(row => row.status === 'Eliminated');
+  const previousSeats = new Set(earlier.map(row => row.seat));
+  const total = game.clues.filter(n => !n).length;
+  const rows = game.players.flatMap((p, seat) => {
+    if (previousSeats.has(seat)) return [];
+    const order = t.qualified.indexOf(seat);
+    const status = seat === game.winner ? 'Champion' : order >= 0 ? 'Qualified' : 'Eliminated';
+    return [{ seat, status, order, round: game.round ?? 1, filled: p.filled, total,
+      mistakes: p.penalties * 3 + p.mistakes, elapsed: p.finishTime ?? null }];
+  });
+  rows.sort((a,b) => Number(b.status === 'Champion') - Number(a.status === 'Champion') ||
+    Number(b.order >= 0) - Number(a.order >= 0) || a.order - b.order ||
+    b.filled - a.filled || a.mistakes - b.mistakes || a.seat - b.seat);
+  t.results = rows.concat(earlier);
+  if (game.winner === null) t.votes = [];
+}
+
+function nextTournamentRound(game, now) {
+  const t = game.tournament;
+  delete t.votes;
   const round = (game.round ?? 1) + 1;
   const levels = ['Easy','Medium','Hard','Expert','Master','Extreme'];
   const next = newRace(levels[Math.min(levels.indexOf(game.level) + 1, levels.length - 1)]);
@@ -61,6 +80,12 @@ export function change(game, seat, action, now) {
   if (action.round !== undefined && action.round !== round) return false;
   if (game.tournament) {
     const t = game.tournament;
+    if (t.votes) {
+      if (action.type !== 'roundReady' || action.round !== round || !t.qualified.includes(seat) || t.votes.includes(seat)) return false;
+      t.votes.push(seat);
+      if (t.votes.length === t.qualified.length) nextTournamentRound(game, now);
+      return true;
+    }
     if (!game.start && action.type === 'rename' && typeof action.name === 'string') {
       const name = action.name.replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').trim().replace(/\s+/g, ' ');
       if (!name || name.length > 24) return false;
@@ -167,6 +192,7 @@ export function change(game, seat, action, now) {
   p.filled = p.board.reduce((sum, value, i) => sum + Number(!game.clues[i] && value === game.solution[i]), 0);
   if (p.board.every((value,i) => value === game.solution[i])) {
     if (game.tournament) {
+      p.finishTime = Math.max(0, now - game.start);
       game.tournament.qualified.push(seat);
       advance(game, now);
     } else {

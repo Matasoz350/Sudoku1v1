@@ -243,6 +243,33 @@ function render(s) {
     $('pauseGame').hidden = true;
     $('opponentLabel').textContent = 'Leader';
     $('surrenderHelp').textContent = 'You will be eliminated from this tournament.';
+    if (t.results && (t.votes || s.winner !== null)) {
+      screen('lobby');
+      document.querySelector('.seats').hidden = true;
+      for (const id of ['nameForm','codePanel','invite']) $(id).hidden = true;
+      $('lobbyTitle').textContent = s.winner === null ? 'Round '+s.round+' results' :
+        s.winner === s.seat ? 'You won the tournament!' : t.players[s.winner].name+' wins!';
+      $('standings').hidden = false;
+      $('standings').classList.add('results-list');
+      $('standings').replaceChildren(...t.results.map((row,index) => {
+        const item = document.createElement('li');
+        const title = document.createElement('strong');
+        title.textContent = '#'+(index+1)+'  '+t.players[row.seat].name+(s.seat === row.seat ? ' (you)' : '');
+        const details = document.createElement('small');
+        const time = row.elapsed == null ? 'Unfinished' : formatTime(Math.floor(row.elapsed/1000))+'.'+String(row.elapsed%1000).padStart(3,'0');
+        details.textContent = 'Round '+row.round+' · '+time+' · '+row.filled+'/'+row.total+' tiles · Mistakes '+row.mistakes;
+        const standing = document.createElement('span');
+        standing.textContent = t.votes?.includes(row.seat) ? 'Qualified · Ready' : row.status;
+        item.append(title,standing,details);
+        return item;
+      }));
+      $('wait').textContent = t.votes ? t.votes.length+' / '+t.qualified.length+' qualifiers ready for round '+(s.round+1) : 'Final standings';
+      $('ready').hidden = !t.votes || !t.qualified.includes(s.seat);
+      $('ready').disabled = !online || !!t.votes?.includes(s.seat);
+      $('ready').textContent = t.votes?.includes(s.seat) ? 'Ready ✓' : 'Ready for next round';
+      return;
+    }
+    $('standings').classList.remove('results-list');
     if (!s.board || t.out || t.qualified.includes(s.seat) || s.winner !== null) {
       screen('lobby');
       $('lobbyTitle').textContent = s.winner !== null ? (s.winner === s.seat ? 'You won the tournament!' : t.players[s.winner].name+' wins!') :
@@ -426,7 +453,7 @@ $('giveUp').onclick = () => {
   $('confirmSurrender').close();
 };
 $('review').onclick = () => $('result').close();
-$('ready').onclick = () => send({type:state?.tournament ? 'start' : 'ready'});
+$('ready').onclick = () => send({type:state?.tournament?.votes ? 'roundReady' : state?.tournament ? 'start' : 'ready'});
 for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';
   cell.onanimationend = e => { if (e.animationName === 'tile-wave') cell.classList.remove('wave'); };
