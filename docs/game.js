@@ -9,7 +9,7 @@ document.addEventListener('touchmove', event => {
   if (event.touches.length > 1) event.preventDefault();
 }, { passive: false });
 document.addEventListener('selectstart', event => {
-  if (event.target !== $('codeInput')) event.preventDefault();
+  if (!event.target.closest('input')) event.preventDefault();
 });
 const params = new URLSearchParams(location.search);
 const room = params.get('room');
@@ -245,17 +245,19 @@ function render(s) {
     $('surrenderHelp').textContent = 'You will be eliminated from this tournament.';
     if (!s.board || t.out || t.qualified.includes(s.seat) || s.winner !== null) {
       screen('lobby');
-      $('lobbyTitle').textContent = s.winner !== null ? (s.winner === s.seat ? 'You won the tournament!' : 'Player '+(s.winner+1)+' wins!') :
+      $('lobbyTitle').textContent = s.winner !== null ? (s.winner === s.seat ? 'You won the tournament!' : t.players[s.winner].name+' wins!') :
         !s.start ? 'Tournament lobby' : t.out ? 'Spectating' : t.qualified.includes(s.seat) ? 'You qualified!' : 'Round '+s.round;
       document.querySelector('.seats').hidden = true;
+      $('nameForm').hidden = !!s.start;
+      if (!previous) $('playerName').value = t.players[s.seat].name;
       $('standings').hidden = false;
       const sorted = [...t.players].sort((a,b) => Number(a.out)-Number(b.out) || b.filled-a.filled);
       $('standings').replaceChildren(...sorted.map(p => {
         const li = document.createElement('li');
-        li.textContent = 'Player '+(p.seat+1)+(p.seat === s.seat ? ' (you)' : '')+' · '+(s.winner === p.seat ? 'Champion' : p.out ? 'Eliminated' : t.qualified.includes(p.seat) ? 'Qualified' : s.start ? p.filled+' filled' : 'Joined');
+        li.textContent = p.name+(p.seat === s.seat ? ' (you)' : '')+' · '+(s.winner === p.seat ? 'Champion' : p.out ? 'Eliminated' : t.qualified.includes(p.seat) ? 'Qualified' : s.start ? p.filled+' filled' : 'Joined');
         return li;
       }));
-      $('wait').textContent = !s.start ? t.players.length+' / 13 players joined' : s.winner !== null ? 'Tournament complete' : 'Round '+s.round+' · '+s.level;
+      $('wait').textContent = !s.start ? t.players.length+' / 16 players joined' : s.winner !== null ? 'Tournament complete' : 'Round '+s.round+' · '+s.level;
       $('roomCode').textContent = room.slice(0,4)+'–'+room.slice(4);
       $('codePanel').hidden = $('invite').hidden = !!s.start;
       $('invite').disabled = false;
@@ -350,15 +352,22 @@ function connect() {
 function createRoom(solo = false, tournament = '') {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const id = solo ? crypto.randomUUID() : Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
-  if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',$('difficulty').value);
+  if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',tournament ? $('startLevel').value : $('difficulty').value);
   location.search='?room='+id+(solo ? '&solo=1' : tournament ? '&tournament='+tournament : '');
 }
+for (const option of $('difficulty').options) $('startLevel').add(new Option(option.text, option.value));
+$('startLevel').value = 'Easy';
+$('nameForm').onsubmit = event => {
+  event.preventDefault();
+  const name = $('playerName').value.trim();
+  if (name) send({type:'rename',name});
+};
 function challengeTab(tournament) {
   $('duelTab').setAttribute('aria-pressed', !tournament);
   $('tournamentTab').setAttribute('aria-pressed', tournament);
   $('tournamentOptions').hidden = !tournament;
   $('makeRoom').textContent = tournament ? 'Create tournament' : 'Create duel';
-  $('formatHelp').textContent = $('format').value === 'single' ? '2–13 players race on one puzzle. First to finish wins.' : '2–13 players start on Easy. The fastest advance to harder rounds.';
+  $('formatHelp').textContent = $('format').value === 'single' ? '2–16 players race on one puzzle. First to finish wins.' : '2–16 players race to qualify. Each round gets harder up to Extreme.';
 }
 $('create').onclick = () => { screen('challenge'); challengeTab(false); };
 $('duelTab').onclick = () => challengeTab(false);

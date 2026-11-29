@@ -44,7 +44,7 @@ export class RaceRoom {
           return ws.close(1008, 'Code already in use');
         if (!game) {
           const tournament = action.tournament === 'single' || action.tournament === 'elimination';
-          game = newRace(action.tournament === 'elimination' ? 'Easy' : action.level);
+          game = newRace(action.level ?? (tournament ? 'Easy' : 'Medium'));
           if (tournament) game.tournament = { format: action.tournament, qualified: [] };
           if (!tournament && action.solo === true) {
             game.solo = true;

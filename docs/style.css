@@ -177,3 +177,9 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 #challenge .buttons a { align-self:center; color:var(--teal); padding:8px; }
 #standings { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:6px; }
 #standings li { padding:8px 10px; background:#e8efe5; border-radius:6px; }
+
+#nameForm label { display:block; margin-bottom:6px; font-weight:650; }
+#nameForm div { display:flex; gap:8px; }
+#playerName { flex:1; min-width:0; padding:10px; font:inherit; border:1px solid var(--line); border-radius:8px; user-select:text; -webkit-user-select:text; }
+#nameForm button { border:0; border-radius:8px; background:var(--teal); color:white; padding:8px 14px; }
+#standings li { overflow-wrap:anywhere; }

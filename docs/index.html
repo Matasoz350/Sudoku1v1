@@ -5,12 +5,12 @@
 <section id="home"><div class="intro"><h1>Sudoku<br><em>Duel.</em></h1><p>Solve at your own pace or race a friend.</p><label class="difficulty">Puzzle difficulty<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Expert</option><option>Master</option><option>Extreme</option></select></label><div class="buttons"><button id="solo" class="alt">Play solo</button><button id="create">Challenge a friend <b>↗</b></button></div><form id="joinRoom"><label for="codeInput">Have a room code?</label><div><input id="codeInput" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><button>Join room</button></div></form></div><div id="poster" aria-hidden="true"></div></section>
 <section id="challenge" hidden><div class="card lounge"><h1>Challenge a friend</h1>
 <div class="buttons challenge-tabs"><button id="duelTab" aria-pressed="true">1v1 duel</button><button id="tournamentTab" aria-pressed="false">Tournament</button></div>
-<div id="tournamentOptions" hidden><label class="difficulty">Tournament format<select id="format"><option value="elimination">Elimination rounds</option><option value="single">Single race</option></select></label><p id="formatHelp"></p></div>
+<div id="tournamentOptions" hidden><label class="difficulty">Tournament format<select id="format"><option value="elimination">Elimination rounds</option><option value="single">Single race</option></select></label><label class="difficulty">Starting difficulty<select id="startLevel"></select></label><p id="formatHelp"></p></div>
 <div class="buttons"><button id="makeRoom">Create duel</button><a href="./">Back</a></div></div></section>
 <section id="soloLoading" hidden><div class="card"><h1>Solo Sudoku</h1><p role="status">Opening your puzzle…</p></div></section>
 <section id="lobby" hidden><div class="card lounge">
 <div class="lounge-head"><h1 id="lobbyTitle">Match room</h1><span id="lobbyLevel" class="level"></span></div>
-<ol id="standings" hidden></ol><div class="seats" aria-live="polite">
+<form id="nameForm" hidden><label for="playerName">Your tournament name</label><div><input id="playerName" maxlength="24" required placeholder="Nickname" autocomplete="off"><button>Save name</button></div></form><ol id="standings" hidden></ol><div class="seats" aria-live="polite">
   <div class="seat"><span class="avatar" aria-hidden="true">Y</span><strong>You</strong><span class="seat-state" id="mySeat">Connecting</span></div>
   <div class="seat"><span class="avatar" aria-hidden="true">O</span><strong>Opponent</strong><span class="seat-state" id="otherSeat">Waiting to join</span></div>
 </div>

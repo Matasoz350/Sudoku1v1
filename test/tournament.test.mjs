@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import { newRace, join, change, snapshot } from '../server/race.mjs';
 
 for (const format of ['single','elimination']) {
-  test('13 players complete a '+format+' tournament', () => {
-    const g = newRace('Easy');
+  test('16 players complete a '+format+' tournament', () => {
+    const g = newRace('Expert');
     g.tournament = { format, qualified: [] };
-    for (let i=0;i<13;i++) assert.equal(join(g,String(i)), i);
+    for (let i=0;i<16;i++) assert.equal(join(g,String(i)), i);
+    assert.ok(change(g,0,{type:'rename', name:'  Green Fox  '},1));
     assert.equal(join(g,'extra'), -1);
     assert.equal(change(g,1,{type:'start'},1), false);
     assert.ok(change(g,0,{type:'start'},1));
     for (const spots of format === 'single' ? [1] : [8,4,2,1]) {
+      assert.equal(snapshot(g,0,g.start).tournament.players[0].name,'Green Fox');
+      assert.equal(g.level,['Expert','Master','Extreme','Extreme'][(g.round ?? 1)-1]);
       assert.equal(g.tournament.spots, spots);
       const round = g.round ?? 1, now = g.start;
       if (round > 1) {

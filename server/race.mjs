@@ -26,7 +26,7 @@ export function newRace(requestedLevel) {
 export function join(game, key) {
   let seat = game.players.findIndex(p => p.key === key);
   if (seat >= 0) return seat;
-  if ((game.tournament && game.start) || game.players.length >= (game.tournament ? 13 : game.solo ? 1 : 2)) return -1;
+  if ((game.tournament && game.start) || game.players.length >= (game.tournament ? 16 : game.solo ? 1 : 2)) return -1;
   return game.players.push({ key, ready: false, board: [...game.clues], filled: 0, mistakes: 0, penalties: 0, until: 0 }) - 1;
 }
 function cutoff(game) {
@@ -44,10 +44,11 @@ function advance(game, now) {
   }
   if (t.qualified.length < Math.min(t.spots, active.length)) return;
   const round = (game.round ?? 1) + 1;
-  const next = newRace(['Easy','Medium','Hard','Expert'][round-1]);
+  const levels = ['Easy','Medium','Hard','Expert','Master','Extreme'];
+  const next = newRace(levels[Math.min(levels.indexOf(game.level) + 1, levels.length - 1)]);
   Object.assign(game, { round, start: now + 3000, level: next.level, clues: next.clues, solution: next.solution });
   game.players = game.players.map((p,i) => ({
-    key: p.key, ready: true, out: !t.qualified.includes(i), board: [...next.clues],
+    key: p.key, name: p.name ?? '', ready: true, out: !t.qualified.includes(i), board: [...next.clues],
     filled: 0, mistakes: 0, penalties: 0, until: 0
   }));
   t.qualified = [];
@@ -60,6 +61,12 @@ export function change(game, seat, action, now) {
   if (action.round !== undefined && action.round !== round) return false;
   if (game.tournament) {
     const t = game.tournament;
+    if (!game.start && action.type === 'rename' && typeof action.name === 'string') {
+      const name = action.name.replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').trim().replace(/\s+/g, ' ');
+      if (!name || name.length > 24) return false;
+      p.name = name;
+      return true;
+    }
     if (!game.start && seat === 0 && action.type === 'start' && game.players.length >= 2) {
       t.spots = cutoff(game);
       game.start = now + 3000;
@@ -184,7 +191,7 @@ export function snapshot(game, seat, now) {
   const shift = resumed ? pause.resumeAt - pause.at : 0;
   const tournament = game.tournament && {
     ...game.tournament, out: !!me.out,
-    players: game.players.map((p,i) => ({ seat:i, out:!!p.out, filled:p.filled }))
+    players: game.players.map((p,i) => ({ seat:i, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
   };
   return { seat, tournament, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
