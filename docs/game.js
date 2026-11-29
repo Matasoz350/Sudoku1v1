@@ -172,7 +172,9 @@ function tick() {
   const elapsed = Math.max(0, Math.floor(((state.end || frozen || t)-state.start)/1000));
   $('clock').textContent = Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
   const remaining = Math.ceil((state.until-(frozen || t))/1000);
-  $('penalty').textContent = remaining > 0 && state.winner === null ? 'Cooldown · '+formatTime(remaining)+' left' : '';
+  const coolingDown = remaining > 0 && state.winner === null;
+  $('mistakeLabel').textContent = coolingDown ? 'Cooldown' : 'Mistakes';
+  $('errors').textContent = coolingDown ? formatTime(remaining) : state.solo ? state.mistakes : state.mistakes+' / 3';
   $('undo').disabled = !playable() || !state.canUndo;
   $('erase').disabled = !playable() || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
   for (const key of $('pad').children) key.disabled = !playable() || key.classList.contains('complete');
@@ -264,9 +266,6 @@ function render(s) {
       $('resumeGame').textContent = s.solo ? 'Resume' : s.pause.ready.includes(s.seat) ? 'Ready ✓' : 'Ready to resume';
       if (!$('pausePanel').open) $('pausePanel').showModal();
     } else if ($('pausePanel').open) $('pausePanel').close();
-    $('errors').textContent = s.solo ? s.mistakes : s.mistakes+' / 3';
-    if (previous && (s.mistakes > previous.mistakes || s.penalties > previous.penalties)) status('Incorrect digit. Try that tile again.');
-    if (previous && s.filled > previous.filled) status('');
     $('surrender').hidden = s.solo || s.winner !== null;
     paintBoard();
     const waveDuration = placed >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -278,7 +277,6 @@ function render(s) {
       $('rematch').disabled = !s.solo && s.rematch;
       $('rematch').textContent = s.solo ? 'Play again' : 'Rematch';
       $('rematchStatus').textContent = s.rematch ? 'Waiting for your opponent to accept…' : s.otherRematch ? 'Your opponent wants a rematch.' : '';
-      status(s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won the duel!' : (s.reason === 'surrender' ? 'You surrendered.' : 'Your opponent finished first.'));
       if (waveDuration) {
         finishTimer = setTimeout(() => {
           finishTimer = 0;

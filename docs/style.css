@@ -163,3 +163,11 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
   #status:empty { display: none; }
   #penalty, #status { margin: 4px 0 0; }
 }
+
+.board-top:has(#again:not([hidden])) #pauseGame { display: none; }
+.board-top #again { height: 44px; padding: 0 14px; }
+#race:has(#opponentScore:not([hidden])) .board-actions { display: flex; }
+#race:has(#opponentScore:not([hidden])) #surrender[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
