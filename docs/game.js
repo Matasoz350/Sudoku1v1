@@ -16,7 +16,7 @@ function send(message) {
 }
 function status(message) { $('status').textContent = message; }
 function playable() {
-  return online && state?.board && state.winner === null && now() >= state.until && !pending;
+  return online && !state?.pause && state?.board && state.winner === null && now() >= state.until && !pending;
 }
 function edit(type, digit) {
   if (!playable()) return;
@@ -87,9 +87,22 @@ function tick() {
     if (seconds <= 0 && Date.now() >= nextSync) { nextSync=Date.now()+750; send({type:'sync'}); }
   }
   if (!state.board) return;
-  const elapsed = Math.max(0, Math.floor(((state.end || t)-state.start)/1000));
+  const frozen = state.pause?.at;
+  if (state.pause) {
+    const countdown = state.pause.resumeAt;
+    const seconds = Math.max(0, Math.ceil((countdown-t)/1000));
+    const message = !online ? 'Reconnecting…' : countdown ? (seconds ? 'Resuming in '+seconds+'…' : 'Resuming…') : '';
+    if ($('resumeStatus').textContent !== message) $('resumeStatus').textContent = message;
+    $('resumeGame').disabled = !online || state.pause.ready.includes(state.seat);
+    if (countdown && seconds === 0 && online && Date.now() >= nextSync) {
+      nextSync = Date.now()+750;
+      send({type:'sync'});
+    }
+  }
+  $('pauseGame').disabled = !online || state.winner !== null;
+  const elapsed = Math.max(0, Math.floor(((state.end || frozen || t)-state.start)/1000));
   $('clock').textContent = Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
-  const remaining = Math.ceil((state.until-t)/1000);
+  const remaining = Math.ceil((state.until-(frozen || t))/1000);
   $('penalty').textContent = remaining > 0 && state.winner === null ? 'Cooldown · '+formatTime(remaining)+' left' : '';
   $('undo').disabled = !playable() || !state.canUndo;
   $('erase').disabled = !playable() || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
@@ -136,9 +149,10 @@ function render(s) {
   $('modeTitle').textContent = s.solo ? 'Solo' : '1 vs 1';
   $('boardTitle').textContent = s.solo ? 'Solo Sudoku' : 'Match board';
   $('opponentScore').hidden = s.solo;
-  $('mistakeLabel').textContent = s.solo ? 'Mistakes' : 'Mistakes this round';
+
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
-  $('lobbyLevel').textContent = $('raceLevel').textContent = s.level+' puzzle';
+  $('lobbyLevel').textContent = s.level+' puzzle';
+  $('raceLevel').textContent = s.level;
   if (!s.board) {
     screen('lobby');
     seatStatus('mySeat',true,s.ready);
@@ -158,9 +172,17 @@ function render(s) {
     const total = s.clues.filter(n => !n).length;
     $('mine').textContent = s.filled+' / '+total;
     $('theirs').textContent = s.otherFilled+' / '+total;
-    for (const [id,value] of [['mybar',s.filled],['theirbar',s.otherFilled]]) {
-      $(id).max=total; $(id).value=value;
-    }
+    if (s.pause) {
+      if ($('confirmSurrender').open) $('confirmSurrender').close();
+      $('pauseClock').textContent = formatTime(Math.floor((s.pause.at-s.start)/1000));
+      $('pauseMe').textContent = $('mine').textContent;
+      $('pauseThem').textContent = $('theirs').textContent;
+      $('pauseOpponent').hidden = s.solo;
+      $('myVote').textContent = s.pause.ready.includes(s.seat) ? 'Ready' : 'Paused';
+      $('theirVote').textContent = s.pause.ready.includes(1-s.seat) ? 'Ready' : 'Paused';
+      $('resumeGame').textContent = s.solo ? 'Resume' : s.pause.ready.includes(s.seat) ? 'Ready ✓' : 'Ready to resume';
+      if (!$('pausePanel').open) $('pausePanel').showModal();
+    } else if ($('pausePanel').open) $('pausePanel').close();
     $('errors').textContent = s.solo ? s.mistakes : s.mistakes+' / 3';
     if (previous && (s.mistakes > previous.mistakes || s.penalties > previous.penalties)) status('Incorrect digit. Try that tile again.');
     if (previous && s.filled > previous.filled) status('');
@@ -241,6 +263,11 @@ $('invite').onclick = async () => {
 $('undo').onclick = () => edit('undo');
 $('erase').onclick = () => edit('erase');
 $('pencil').onclick = togglePencil;
+$('pauseGame').onclick = () => send({type:'pause'});
+$('resumeGame').onclick = () => {
+  if (state?.pause) send({type:'resume',pauseAt:state.pause.at});
+};
+$('pausePanel').oncancel = event => event.preventDefault();
 $('surrender').onclick = () => {
   if (online && state?.winner === null) $('confirmSurrender').showModal();
 };
@@ -265,7 +292,7 @@ for (let d=1;d<=9;d++) {
   key.onclick=()=>move(d); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if (!state?.board || state.winner !== null || $('confirmSurrender').open || e.altKey) return;
+  if (!state?.board || state.pause || state.winner !== null || $('confirmSurrender').open || e.altKey) return;
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;

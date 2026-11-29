@@ -70,3 +70,18 @@ test('solo has a single seat and mistakes never cause a duel cooldown',()=>{
   assert.equal(g.players[0].mistakes,4); assert.equal(g.players[0].until,0);
   assert.equal(change(g,0,{type:'surrender'},30),false);
 });
+
+test('shared pause freezes clocks, cooldowns and edits until both votes and countdown finish',()=>{
+  const g=newRace('Easy'); join(g,'a'); join(g,'b'); g.start=1000;
+  g.players[0].until=12000;
+  const i=g.clues.indexOf(0), move={type:'move',index:i,digit:g.solution[i]};
+  assert.ok(change(g,1,{type:'pause'},5000));
+  const vote={type:'resume',pauseAt:5000};
+  assert.ok(change(g,0,vote,8000)); assert.equal(change(g,0,vote,9000),false);
+  assert.equal(change(g,1,move,9500),false);
+  assert.ok(change(g,1,vote,15000)); assert.equal(change(g,1,move,17999),false);
+  const s=snapshot(g,0,18000);
+  assert.equal(s.pause,null); assert.equal(18000-s.start,4000); assert.equal(s.until-18000,7000);
+  assert.ok(change(g,1,move,18001)); assert.equal(change(g,0,move,24000),false);
+  assert.ok(change(g,0,move,25000));
+});

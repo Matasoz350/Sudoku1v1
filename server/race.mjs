@@ -21,7 +21,7 @@ function puzzle(level) {
 }
 export function newRace(requestedLevel) {
   const level = typeof requestedLevel === 'string' && Object.hasOwn(puzzles, requestedLevel) ? requestedLevel : 'Medium';
-  return { ...puzzle(level), level, players: [], start: 0, end: 0, winner: null };
+  return { ...puzzle(level), level, players: [], pause: null, start: 0, end: 0, winner: null };
 }
 export function join(game, key) {
   let seat = game.players.findIndex(p => p.key === key);
@@ -52,6 +52,24 @@ export function change(game, seat, action, now) {
     return true;
   }
   if (!game.start || now < game.start || game.winner !== null) return false;
+  // Both the clock and personal cooldowns use active playing time.
+  const pause = game.pause;
+  if (pause && pause.resumeAt && now >= pause.resumeAt) {
+    const duration = pause.resumeAt - pause.at;
+    game.start += duration;
+    for (const player of game.players) if (player.until > pause.at) player.until += duration;
+    game.pause = null;
+  }
+  if (game.pause) {
+    if (action.type !== 'resume' || action.pauseAt !== pause.at || pause.ready.includes(seat)) return false;
+    pause.ready.push(seat);
+    if (pause.ready.length === game.players.length) pause.resumeAt = now + (game.solo ? 0 : 3000);
+    return true;
+  }
+  if (action.type === 'pause') {
+    game.pause = { at: now, ready: [], resumeAt: 0 };
+    return true;
+  }
   if (action.type === 'surrender' && !game.solo) {
     game.winner = 1 - seat;
     game.end = now;
@@ -109,12 +127,15 @@ export function snapshot(game, seat, now) {
   const stats = game.winner === null ? null : game.players.map(p => ({
     filled: p.filled, mistakes: p.penalties * 3 + p.mistakes, penalties: p.penalties
   }));
-  return { seat, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  const pause = game.pause;
+  const resumed = pause && pause.resumeAt && now >= pause.resumeAt;
+  const shift = resumed ? pause.resumeAt - pause.at : 0;
+  return { seat, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
-    serverTime: now, start: game.start, end: game.end, winner: game.winner,
+    serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,
     ready: me.ready, joined: !!other, otherReady: !!other?.ready, otherFilled: other?.filled ?? 0,
-    filled: me.filled, mistakes: me.mistakes, until: me.until, penalties: me.penalties,
+    filled: me.filled, mistakes: me.mistakes, until: me.until + (shift && me.until > pause.at ? shift : 0), penalties: me.penalties,
     clues: game.start && now >= game.start ? game.clues : null,
     board: game.start && now >= game.start ? me.board : null };
 }
