@@ -81,7 +81,7 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 .board-top,.board-stats,.board-actions { display:flex; align-items:center; gap:12px; }
 .board-top h1 { margin:0 auto 0 0; font-size:1.05rem; font-weight:650; }
 .board-top time { font-size:1.05rem; }
-#pauseGame { width:44px; height:44px; border:0; border-radius:50%; background:#e1eadb; color:var(--teal); font:bold 1.35rem system-ui; }
+#pauseGame { width:44px; height:44px; border:0; border-radius:50%; background:#e1eadb; color:var(--teal); display:grid; place-items:center; padding:0; }
 .board-stats { justify-content:space-between; padding:8px 4px 12px; }
 .board-stats small,.pause-scores small { display:block; color:#52645e; }
 .board-stats strong { font-variant-numeric:tabular-nums; }
