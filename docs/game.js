@@ -403,7 +403,7 @@ function openSetup(solo) {
   $('challengeTabs').hidden = solo;
   $('setupTitle').textContent = solo ? 'Solo Sudoku' : 'Challenge a friend';
   if (solo) $('makeRoom').textContent = 'Start puzzle';
-  $('difficulty').focus({preventScroll:true});
+  if (!solo) $('difficulty').focus({preventScroll:true});
 }
 $('create').onclick = () => openSetup(false);
 $('duelTab').onclick = () => challengeTab(false);
