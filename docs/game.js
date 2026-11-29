@@ -5,6 +5,7 @@ const room = params.get('room');
 const soloRequested = params.has('solo');
 let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
 let pencil = false, sequence = 0, resultShown = false;
+let moveIndex = -1, finishTimer = 0;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const now = () => Date.now() + offset;
@@ -21,6 +22,7 @@ function playable() {
 function edit(type, digit) {
   if (!playable()) return;
   if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
+  moveIndex = type === 'move' ? selected : -1;
   pending = ++sequence;
   send({ type, index:selected, digit, id:pending });
 }
@@ -39,6 +41,35 @@ function markCompletedDigits(board, wrong) {
     key.setAttribute('aria-label', complete ? digit+' complete, all nine placed' : String(digit));
   }
 }
+// Only a confirmed new placement can complete these four overlapping groups.
+function completionWave(s, origin) {
+  const row = Math.floor(origin / 9), column = origin % 9;
+  const digit = s.board[origin];
+  if (!digit || s.wrong[origin]) return 0;
+  const groups = [[], [], [], []];
+  const cells = s.board.map((value, i) => {
+    const r = Math.floor(i / 9), c = i % 9;
+    if (r === row) groups[0].push(i);
+    if (c === column) groups[1].push(i);
+    if (Math.floor(r / 3) === Math.floor(row / 3) && Math.floor(c / 3) === Math.floor(column / 3)) groups[2].push(i);
+    if (value === digit && !s.wrong[i]) groups[3].push(i);
+    return i;
+  });
+  const complete = group => group.length === 9 && group.every(i => s.board[i] && !s.wrong[i]);
+  const targets = s.winner === s.seat ? cells : new Set(groups.filter(complete).flat());
+  let duration = 0;
+  for (const i of targets) {
+    const tile = $('grid').children[i];
+    const delay = Math.round(Math.hypot(Math.floor(i / 9) - row, i % 9 - column) * 62);
+    tile.dataset.waveDigit = s.board[i];
+    tile.style.setProperty('--wave-delay', delay+'ms');
+    tile.classList.remove('wave');
+    void tile.offsetWidth;
+    tile.classList.add('wave');
+    duration = Math.max(duration, delay + 455);
+  }
+  return duration;
+}
 function togglePencil() {
   pencil = !pencil;
   $('pencil').setAttribute('aria-pressed', String(pencil));
@@ -53,6 +84,7 @@ function paintBoard() {
   if (!state?.board) return;
   for (let i=0; i<81; i++) {
     const cell = $('grid').children[i];
+    if (cell.classList.contains('wave') && Number(cell.dataset.waveDigit) !== state.board[i]) cell.classList.remove('wave');
     const value = state.board[i], marks = state.notes?.[i] || 0;
     const peer = selected >= 0 && (i%9 === selected%9 || Math.floor(i/9) === Math.floor(selected/9) ||
       (Math.floor(i/27) === Math.floor(selected/27) && Math.floor(i%9/3) === Math.floor(selected%9/3)));
@@ -146,7 +178,10 @@ function render(s) {
     return;
   }
   const previous = state;
+  const placed = pending && s.ack === pending && previous?.round === s.round &&
+    s.filled === previous.filled + 1 ? moveIndex : -1;
   if (previous && previous.round !== s.round) {
+    clearTimeout(finishTimer); finishTimer = 0;
     $('result').close(); $('again').hidden = true;
     selected = -1; pending = false; resultShown = false; status('');
     if (pencil) togglePencil();
@@ -192,6 +227,9 @@ function render(s) {
     if (previous && (s.mistakes > previous.mistakes || s.penalties > previous.penalties)) status('Incorrect digit. Try that tile again.');
     if (previous && s.filled > previous.filled) status('');
     $('surrender').hidden = s.solo || s.winner !== null;
+    paintBoard();
+    const waveDuration = placed >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? completionWave(s, placed) : 0;
     if (s.winner !== null) {
       if ($('confirmSurrender').open) $('confirmSurrender').close();
       if ($('leavePanel').open) $('leavePanel').close();
@@ -200,10 +238,17 @@ function render(s) {
       $('rematch').textContent = s.solo ? 'Play again' : 'Rematch';
       $('rematchStatus').textContent = s.rematch ? 'Waiting for your opponent to accept…' : s.otherRematch ? 'Your opponent wants a rematch.' : '';
       status(s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won the duel!' : (s.reason === 'surrender' ? 'You surrendered.' : 'Your opponent finished first.'));
-      $('again').hidden = false;
-      showResult(s,total);
+      if (waveDuration) {
+        finishTimer = setTimeout(() => {
+          finishTimer = 0;
+          $('again').hidden = false;
+          showResult(state,total);
+        }, waveDuration);
+      } else if (!finishTimer) {
+        $('again').hidden = false;
+        showResult(s,total);
+      }
     }
-    paintBoard();
   }
   tick();
 }
@@ -296,6 +341,7 @@ $('review').onclick = () => $('result').close();
 $('ready').onclick = () => send({type:'ready'});
 for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';
+  cell.onanimationend = e => { if (e.animationName === 'tile-wave') cell.classList.remove('wave'); };
   cell.onfocus=()=>{ if (selected !== i) choose(i); };
   cell.onclick=()=>choose(i); $('grid').append(cell);
   const art=document.createElement('span');

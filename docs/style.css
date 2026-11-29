@@ -89,3 +89,21 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 .pause-scores { display:flex; gap:12px; }
 .pause-scores > div { flex:1; padding:12px; border-radius:9px; background:#e8efe5; }
 .pause-scores strong { display:block; margin:5px 0; }
+
+/* The colored layer grows inside the tile, leaving the grid lines in place. */
+.tile.wave::after {
+  content: attr(data-wave-digit);
+  content: attr(data-wave-digit) / "";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--teal);
+  color: white;
+  pointer-events: none;
+  animation: tile-wave 455ms ease-in-out var(--wave-delay) both;
+}
+@keyframes tile-wave {
+  0%, 100% { opacity: 0; transform: scale(.35); border-radius: 35%; }
+  27%, 72% { opacity: 1; transform: scale(1); border-radius: 0; }
+}
