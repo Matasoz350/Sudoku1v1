@@ -390,17 +390,26 @@ $('nameForm').onsubmit = event => {
   if (name) send({type:'rename',name});
 };
 function challengeTab(tournament) {
+  $('levelField').hidden = tournament;
   $('duelTab').setAttribute('aria-pressed', !tournament);
   $('tournamentTab').setAttribute('aria-pressed', tournament);
   $('tournamentOptions').hidden = !tournament;
   $('makeRoom').textContent = tournament ? 'Create tournament' : 'Create duel';
   $('formatHelp').textContent = $('format').value === 'single' ? '2–16 players race on one puzzle. First to finish wins.' : '2–16 players race to qualify. Each round gets harder up to Extreme.';
 }
-$('create').onclick = () => { screen('challenge'); challengeTab(false); };
+function openSetup(solo) {
+  screen('challenge');
+  challengeTab(false);
+  $('challengeTabs').hidden = solo;
+  $('setupTitle').textContent = solo ? 'Solo Sudoku' : 'Challenge a friend';
+  if (solo) $('makeRoom').textContent = 'Start puzzle';
+  $('difficulty').focus({preventScroll:true});
+}
+$('create').onclick = () => openSetup(false);
 $('duelTab').onclick = () => challengeTab(false);
 $('tournamentTab').onclick = $('format').onchange = () => challengeTab(true);
-$('makeRoom').onclick = () => createRoom(false, $('tournamentOptions').hidden ? '' : $('format').value);
-$('solo').onclick = () => createRoom(true);
+$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : $('format').value);
+$('solo').onclick = () => openSetup(true);
 $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
   if (state.solo) {

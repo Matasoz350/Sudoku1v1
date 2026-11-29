@@ -188,3 +188,57 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 .results-list li { display:grid; grid-template-columns:1fr auto; gap:4px 12px; }
 .results-list small { grid-column:1/-1; color:#52645e; }
 .results-list li:first-child { background:#cee5d8; }
+
+body:has(#home:not([hidden])) {
+  box-sizing:border-box;
+  min-height:100svh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+body:has(#home:not([hidden])) #modeTitle { display:none; }
+body:has(#home:not([hidden])) main { padding:0; }
+#home {
+  min-height:0;
+  height:calc(100svh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding:clamp(12px,3vh,28px) 0;
+}
+.poster-space {
+  align-self:stretch;
+  min-width:0;
+  min-height:0;
+  container-type:size;
+  display:grid;
+  place-items:center;
+}
+#poster {
+  width:min(90cqw,88cqh,420px);
+  aspect-ratio:1;
+  grid-template-rows:repeat(9,minmax(0,1fr));
+  box-shadow:6px 7px 0 #dbe3d2;
+}
+#poster span { min-height:0; min-width:0; font-size:min(1.6rem,5cqmin); line-height:1; }
+#home #joinRoom { padding-top:14px; border-top:1px solid var(--line); }
+#setupTitle { margin-bottom:1rem; }
+@media (max-width:650px) and (orientation:portrait) {
+  #home {
+    height:calc(100svh - 54px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    grid-template-rows:auto minmax(70px,1fr);
+    gap:12px;
+    padding:clamp(12px,3svh,28px) 0 10px;
+  }
+  .intro h1 { font-size:clamp(3rem,min(22vw,11svh),6.5rem); }
+  .intro > p { margin:clamp(9px,2svh,18px) 0; }
+  #joinRoom { max-width:none; margin-top:14px; }
+  #home .buttons { flex-wrap:nowrap; gap:6px; }
+  #home .buttons button { padding:12px clamp(8px,3vw,16px); }
+  #create b { margin-left:.25rem; }
+  #poster { width:min(82cqw,89cqh,350px); }
+}
+@media (orientation:landscape) and (max-height:540px) {
+  body:has(#home:not([hidden])) header { height:40px; }
+  #home { height:calc(100svh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); grid-template-columns:1.35fr 1fr; gap:4%; padding:6px 0; }
+  .intro h1 { font-size:clamp(2rem,11svh,3.5rem); }
+  .intro > p,#home #joinRoom { margin:.5rem 0; }
+  #home #joinRoom { padding-top:6px; }
+  #home .buttons button { padding:8px 12px; }
+  #create b { margin-left:3px; }
+}
