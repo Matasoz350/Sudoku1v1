@@ -121,3 +121,45 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 #pausePanel:focus, #leavePanel:focus { outline: none; }
 #stay { box-shadow: 0 0 0 2px #fffef9, 0 0 0 4px var(--teal); }
 #stay:focus-visible { outline-offset: -5px; outline: 2px solid #fffef9; }
+
+/* Reserve room for the live controls first, then fit a square into the remaining space. */
+@media (min-width: 651px) {
+  body:has(#race:not([hidden])) {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    --play-width: min(680px, calc(100% - 20px), max(330px, calc(100dvh - 204px)));
+  }
+  body:has(#race:not([hidden])) header,
+  body:has(#race:not([hidden])) main {
+    width: var(--play-width);
+    margin: 0 auto;
+  }
+  body:has(#race:not([hidden])) header { flex: none; }
+  body:has(#race:not([hidden])) main,
+  #race:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  body:has(#race:not([hidden])) main { padding: 4px 0 8px; }
+  #race > :not(.board-space) { flex: none; }
+  .board-space {
+    flex: 1;
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  #grid {
+    width: min(100cqw, 100cqh);
+    aspect-ratio: 1;
+    grid-template-rows: repeat(9, minmax(0, 1fr));
+  }
+  #race .tile { font-size: min(2.45rem, 6cqmin); }
+  .notes { font-size: min(.88rem, 2.4cqmin); }
+  .board-actions:not(:has(> :not([hidden]))),
+  #status:empty { display: none; }
+  #penalty, #status { margin: 4px 0 0; }
+}

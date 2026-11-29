@@ -15,7 +15,7 @@
 <section id="race" hidden>
 <div class="board-top"><h1 id="boardTitle">Match board</h1><time id="clock">0:00</time><button id="pauseGame" aria-label="Pause game" title="Pause game"><span aria-hidden="true">Ⅱ</span></button></div>
 <div class="board-stats"><div><small>Difficulty</small><strong id="raceLevel"></strong></div><div><small>You</small><strong id="mine"></strong></div><div id="opponentScore"><small>Opponent</small><strong id="theirs"></strong></div><div><small>Mistakes</small><strong id="errors"></strong></div></div>
-<div id="grid" aria-label="Sudoku board"></div><div class="tools" aria-label="Board tools">
+<div class="board-space"><div id="grid" aria-label="Sudoku board"></div></div><div class="tools" aria-label="Board tools">
   <button id="undo" title="Undo last edit (Ctrl or Command + Z)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 4 9l5 5 M5 9h8a7 7 0 1 1-6 11"/></svg>Undo</button>
   <button id="erase" title="Erase this tile (Delete)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 14 9-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 8H8l-5-5z M8 9l9 8 M12 20h10"/></svg>Erase</button>
   <button id="pencil" title="Toggle pencil mode (P)" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16 11-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L8 20l-5 1z M13 6l5 5"/></svg>Pencil <small id="mode">Off</small></button>
