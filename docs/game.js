@@ -1,5 +1,16 @@
 'use strict';
 const $ = id => document.getElementById(id);
+
+// Safari can handle magnification independently of the viewport scale limits.
+for (const type of ['gesturestart', 'gesturechange', 'dblclick']) {
+  document.addEventListener(type, event => event.preventDefault(), { passive: false });
+}
+document.addEventListener('touchmove', event => {
+  if (event.touches.length > 1) event.preventDefault();
+}, { passive: false });
+document.addEventListener('selectstart', event => {
+  if (event.target !== $('codeInput')) event.preventDefault();
+});
 const params = new URLSearchParams(location.search);
 const room = params.get('room');
 const soloRequested = params.has('solo');
