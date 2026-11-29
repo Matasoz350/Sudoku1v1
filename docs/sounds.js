@@ -40,13 +40,27 @@ const boardAudio = (() => {
     source.connect(filter).connect(context.destination);
     source.start(start);
   }
+  function correctTone(start, level) {
+    tone(398, 360, 0.035, 0.23 * level, start);
+    tone(1480, 1430, 0.028, 0.17 * level, start);
+  }
+  function playWave(delays) {
+    if (context?.state !== 'running') return;
+    const start = context.currentTime;
+    // The placement sounds the first tile. Closely spaced diagonals share a beat.
+    let lastBeat = 0;
+    for (const delay of [...delays].sort((a, b) => a - b)) {
+      if (delay - lastBeat < 40) continue;
+      correctTone(start + delay / 1000, 0.55);
+      lastBeat = delay;
+    }
+  }
   function play(cue) {
     if (context?.state !== 'running') return;
     const t = context.currentTime;
     switch (cue) {
       case 'correct':
-        tone(398, 360, 0.035, 0.23, t);
-        tone(1480, 1430, 0.028, 0.17, t);
+        correctTone(t, 1);
         break;
       case 'incorrect':
         tone(212, 203, 0.095, 0.26, t);
@@ -62,5 +76,5 @@ const boardAudio = (() => {
         break;
     }
   }
-  return { unlock, play };
+  return { unlock, play, playWave };
 })();

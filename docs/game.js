@@ -83,10 +83,12 @@ function completionWave(s, origin) {
   });
   const complete = group => group.length === 9 && group.every(i => s.board[i] && !s.wrong[i]);
   const targets = s.winner === s.seat ? cells : new Set(groups.filter(complete).flat());
+  const delays = new Set();
   let duration = 0;
   for (const i of targets) {
     const tile = $('grid').children[i];
     const delay = Math.round(Math.hypot(Math.floor(i / 9) - row, i % 9 - column) * 62);
+    delays.add(delay);
     tile.dataset.waveDigit = s.board[i];
     tile.style.setProperty('--wave-delay', delay+'ms');
     tile.classList.remove('wave');
@@ -94,6 +96,7 @@ function completionWave(s, origin) {
     tile.classList.add('wave');
     duration = Math.max(duration, delay + 455);
   }
+  if (duration) boardAudio.playWave(delays);
   return duration;
 }
 async function pencilPressed() {
