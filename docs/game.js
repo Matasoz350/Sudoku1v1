@@ -33,7 +33,7 @@ const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const now = () => Date.now() + offset;
 function screen(id) {
-  for (const name of ['home','soloLoading','lobby','race']) $(name).hidden = id !== name;
+  for (const name of ['home','challenge','soloLoading','lobby','race']) $(name).hidden = id !== name;
 }
 function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
@@ -236,6 +236,36 @@ function render(s) {
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
   $('lobbyLevel').textContent = s.level+' puzzle';
   $('raceLevel').textContent = s.level;
+  const t = s.tournament;
+  if (t) {
+    $('modeTitle').textContent = 'Tournament';
+    $('boardTitle').textContent = 'Round '+s.round+' · '+(t.spots === 1 ? 'Final' : 'Top '+t.spots+' advance');
+    $('pauseGame').hidden = true;
+    $('opponentLabel').textContent = 'Leader';
+    $('surrenderHelp').textContent = 'You will be eliminated from this tournament.';
+    if (!s.board || t.out || t.qualified.includes(s.seat) || s.winner !== null) {
+      screen('lobby');
+      $('lobbyTitle').textContent = s.winner !== null ? (s.winner === s.seat ? 'You won the tournament!' : 'Player '+(s.winner+1)+' wins!') :
+        !s.start ? 'Tournament lobby' : t.out ? 'Spectating' : t.qualified.includes(s.seat) ? 'You qualified!' : 'Round '+s.round;
+      document.querySelector('.seats').hidden = true;
+      $('standings').hidden = false;
+      const sorted = [...t.players].sort((a,b) => Number(a.out)-Number(b.out) || b.filled-a.filled);
+      $('standings').replaceChildren(...sorted.map(p => {
+        const li = document.createElement('li');
+        li.textContent = 'Player '+(p.seat+1)+(p.seat === s.seat ? ' (you)' : '')+' · '+(s.winner === p.seat ? 'Champion' : p.out ? 'Eliminated' : t.qualified.includes(p.seat) ? 'Qualified' : s.start ? p.filled+' filled' : 'Joined');
+        return li;
+      }));
+      $('wait').textContent = !s.start ? t.players.length+' / 13 players joined' : s.winner !== null ? 'Tournament complete' : 'Round '+s.round+' · '+s.level;
+      $('roomCode').textContent = room.slice(0,4)+'–'+room.slice(4);
+      $('codePanel').hidden = $('invite').hidden = !!s.start;
+      $('invite').disabled = false;
+      $('ready').hidden = !!s.start || s.seat !== 0;
+      $('ready').disabled = !online || t.players.length < 2;
+      $('ready').textContent = 'Start tournament';
+      tick();
+      return;
+    }
+  }
   if (!s.board) {
     screen('lobby');
     seatStatus('mySeat',true,s.ready);
@@ -254,7 +284,7 @@ function render(s) {
     if (selected < 0) selected = s.board.findIndex(n => !n);
     const total = s.clues.filter(n => !n).length;
     $('mine').textContent = s.filled+' / '+total;
-    $('theirs').textContent = s.otherFilled+' / '+total;
+    $('theirs').textContent = (t ? Math.max(...t.players.filter(p=>!p.out).map(p=>p.filled)) : s.otherFilled)+' / '+total;
     if (s.pause) {
       if ($('confirmSurrender').open) $('confirmSurrender').close();
       $('pauseClock').textContent = formatTime(Math.floor((s.pause.at-s.start)/1000));
@@ -301,13 +331,13 @@ function connect() {
   socket = new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,version:2,solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,version:2,tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
     online=false; pending=false; if ($('confirmSurrender').open) $('confirmSurrender').close(); $('ready').disabled=true;
     if (event.code === 1008) {
-      if (event.reason === 'Code already in use') { createRoom(); return; }
+      if (event.reason === 'Code already in use') { createRoom(soloRequested, params.get('tournament')); return; }
       screen('home');
       history.replaceState(null,'',location.pathname);
       status(event.reason+'. Check the code or create a new room.');
@@ -317,13 +347,23 @@ function connect() {
     clearTimeout(retry); retry=setTimeout(connect,2000);
   };
 }
-function createRoom(solo = false) {
+function createRoom(solo = false, tournament = '') {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const id = solo ? crypto.randomUUID() : Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
-  if (!room || !$('home').hidden) sessionStorage.setItem('duel-level',$('difficulty').value);
-  location.search='?room='+id+(solo ? '&solo=1' : '');
+  if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',$('difficulty').value);
+  location.search='?room='+id+(solo ? '&solo=1' : tournament ? '&tournament='+tournament : '');
 }
-$('create').onclick = () => createRoom();
+function challengeTab(tournament) {
+  $('duelTab').setAttribute('aria-pressed', !tournament);
+  $('tournamentTab').setAttribute('aria-pressed', tournament);
+  $('tournamentOptions').hidden = !tournament;
+  $('makeRoom').textContent = tournament ? 'Create tournament' : 'Create duel';
+  $('formatHelp').textContent = $('format').value === 'single' ? '2–13 players race on one puzzle. First to finish wins.' : '2–13 players start on Easy. The fastest advance to harder rounds.';
+}
+$('create').onclick = () => { screen('challenge'); challengeTab(false); };
+$('duelTab').onclick = () => challengeTab(false);
+$('tournamentTab').onclick = $('format').onchange = () => challengeTab(true);
+$('makeRoom').onclick = () => createRoom(false, $('tournamentOptions').hidden ? '' : $('format').value);
 $('solo').onclick = () => createRoom(true);
 $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
@@ -377,7 +417,7 @@ $('giveUp').onclick = () => {
   $('confirmSurrender').close();
 };
 $('review').onclick = () => $('result').close();
-$('ready').onclick = () => send({type:'ready'});
+$('ready').onclick = () => send({type:state?.tournament ? 'start' : 'ready'});
 for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';
   cell.onanimationend = e => { if (e.animationName === 'tile-wave') cell.classList.remove('wave'); };
@@ -393,7 +433,7 @@ for (let d=1;d<=9;d++) {
   key.onclick=()=>move(d, true); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if (!state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
+  if ($('race').hidden || !state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;

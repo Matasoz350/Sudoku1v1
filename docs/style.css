@@ -171,3 +171,9 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
   display: block !important;
   visibility: hidden;
 }
+
+.challenge-tabs { margin: 1.5rem 0; }
+.challenge-tabs button[aria-pressed=false] { background:#e1eadb; color:var(--ink); }
+#challenge .buttons a { align-self:center; color:var(--teal); padding:8px; }
+#standings { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:6px; }
+#standings li { padding:8px 10px; background:#e8efe5; border-radius:6px; }

@@ -26,13 +26,53 @@ export function newRace(requestedLevel) {
 export function join(game, key) {
   let seat = game.players.findIndex(p => p.key === key);
   if (seat >= 0) return seat;
-  if (game.players.length >= (game.solo ? 1 : 2)) return -1;
+  if ((game.tournament && game.start) || game.players.length >= (game.tournament ? 13 : game.solo ? 1 : 2)) return -1;
   return game.players.push({ key, ready: false, board: [...game.clues], filled: 0, mistakes: 0, penalties: 0, until: 0 }) - 1;
 }
+function cutoff(game) {
+  const count = game.players.filter(p => !p.out).length;
+  return game.tournament.format === 'single' ? 1 : [8,4,2,1].find(n => n < count) ?? 1;
+}
+
+function advance(game, now) {
+  const t = game.tournament;
+  const active = game.players.flatMap((p,i) => p.out ? [] : [i]);
+  if (active.length === 1 || (t.spots === 1 && t.qualified.length)) {
+    game.winner = t.qualified[0] ?? active[0];
+    game.end = now;
+    return;
+  }
+  if (t.qualified.length < Math.min(t.spots, active.length)) return;
+  const round = (game.round ?? 1) + 1;
+  const next = newRace(['Easy','Medium','Hard','Expert'][round-1]);
+  Object.assign(game, { round, start: now + 3000, level: next.level, clues: next.clues, solution: next.solution });
+  game.players = game.players.map((p,i) => ({
+    key: p.key, ready: true, out: !t.qualified.includes(i), board: [...next.clues],
+    filled: 0, mistakes: 0, penalties: 0, until: 0
+  }));
+  t.qualified = [];
+  t.spots = cutoff(game);
+}
+
 export function change(game, seat, action, now) {
   const p = game.players[seat];
   const round = game.round ?? 1;
   if (action.round !== undefined && action.round !== round) return false;
+  if (game.tournament) {
+    const t = game.tournament;
+    if (!game.start && seat === 0 && action.type === 'start' && game.players.length >= 2) {
+      t.spots = cutoff(game);
+      game.start = now + 3000;
+      return true;
+    }
+    if (!game.start || action.round !== round || p.out || game.winner !== null || t.qualified.includes(seat)) return false;
+    if (action.type === 'surrender') {
+      p.out = true;
+      advance(game, now);
+      return true;
+    }
+    if (!['move','note','erase','undo'].includes(action.type)) return false;
+  }
   if (action.type === 'rematch') {
     if (game.solo || game.reason === 'left' || game.winner === null || action.round !== round || p.rematch) return false;
     p.rematch = true;
@@ -119,8 +159,13 @@ export function change(game, seat, action, now) {
   }
   p.filled = p.board.reduce((sum, value, i) => sum + Number(!game.clues[i] && value === game.solution[i]), 0);
   if (p.board.every((value,i) => value === game.solution[i])) {
-    game.winner = seat;
-    game.end = now;
+    if (game.tournament) {
+      game.tournament.qualified.push(seat);
+      advance(game, now);
+    } else {
+      game.winner = seat;
+      game.end = now;
+    }
   }
   return true;
 }
@@ -137,7 +182,11 @@ export function snapshot(game, seat, now) {
   const pause = game.pause;
   const resumed = pause && pause.resumeAt && now >= pause.resumeAt;
   const shift = resumed ? pause.resumeAt - pause.at : 0;
-  return { seat, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  const tournament = game.tournament && {
+    ...game.tournament, out: !!me.out,
+    players: game.players.map((p,i) => ({ seat:i, out:!!p.out, filled:p.filled }))
+  };
+  return { seat, tournament, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,

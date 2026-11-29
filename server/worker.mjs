@@ -27,6 +27,13 @@ export class RaceRoom {
     if (!action || typeof action !== 'object') return ws.close(1008, 'Invalid message');
     await this.ctx.blockConcurrencyWhile(async () => {
       let game = await this.ctx.storage.get('race');
+      // Store tournament boards separately so thirteen undo histories fit comfortably.
+      if (game?.playerCount) {
+        const keys = Array.from({length: game.playerCount}, (_,i) => 'player:'+i);
+        const rows = await this.ctx.storage.get(keys);
+        game.players = keys.map(k => rows.get(k));
+      }
+      const priorRound = game?.round;
       let seat = ws.deserializeAttachment()?.seat;
       const now = Date.now();
       if (seat === undefined) {
@@ -36,8 +43,10 @@ export class RaceRoom {
         if (game && action.create && !game.players.some(player => player.key === action.key))
           return ws.close(1008, 'Code already in use');
         if (!game) {
-          game = newRace(action.level);
-          if (action.solo === true) {
+          const tournament = action.tournament === 'single' || action.tournament === 'elimination';
+          game = newRace(action.tournament === 'elimination' ? 'Easy' : action.level);
+          if (tournament) game.tournament = { format: action.tournament, qualified: [] };
+          if (!tournament && action.solo === true) {
             game.solo = true;
             game.start = now;
           }
@@ -50,7 +59,13 @@ export class RaceRoom {
       } else if (!change(game, seat, action, now)) {
         return ws.send(JSON.stringify({ ...this.view(ws, game, seat, now), ack: action.id }));
       }
-      await this.ctx.storage.put('race', game);
+      if (game.tournament) {
+        const { players, ...room } = game;
+        const rows = { race: { ...room, playerCount: players.length } };
+        if (priorRound !== game.round) players.forEach((p,i) => { rows['player:'+i] = p; });
+        else rows['player:'+seat] = players[seat];
+        await this.ctx.storage.put(rows);
+      } else await this.ctx.storage.put('race', game);
       for (const peer of this.ctx.getWebSockets()) {
         const slot = peer.deserializeAttachment()?.seat;
         if (slot !== undefined && peer.readyState === 1) peer.send(JSON.stringify({ ...this.view(peer, game, slot, now), applied: peer === ws && action.id !== undefined, ack: peer === ws ? action.id : undefined }));
