@@ -93,6 +93,7 @@ function tick() {
     const seconds = Math.max(0, Math.ceil((countdown-t)/1000));
     const message = !online ? 'Reconnecting…' : countdown ? (seconds ? 'Resuming in '+seconds+'…' : 'Resuming…') : '';
     if ($('resumeStatus').textContent !== message) $('resumeStatus').textContent = message;
+    $('confirmLeave').disabled = $('leaveGame').disabled = !state.solo && !online;
     $('resumeGame').disabled = !online || state.pause.ready.includes(state.seat);
     if (countdown && seconds === 0 && online && Date.now() >= nextSync) {
       nextSync = Date.now()+750;
@@ -116,7 +117,7 @@ function showResult(s, total) {
   resultShown = true;
   $('resultLevel').textContent = s.level+' · Final result';
   $('outcome').textContent = s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won!' : 'Your opponent won.';
-  const explanation = s.reason === 'surrender' ? (s.winner === s.seat ? 'Your opponent surrendered. ' : 'You surrendered. ') : '';
+  const explanation = s.reason === 'left' ? 'Your opponent left the game. ' : s.reason === 'surrender' ? (s.winner === s.seat ? 'Your opponent surrendered. ' : 'You surrendered. ') : '';
   $('resultTime').textContent = explanation+'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
   $('stats').replaceChildren();
   $('opponentColumn').hidden = s.solo;
@@ -140,6 +141,10 @@ function seatStatus(id, joined, ready) {
   label.parentElement.dataset.state = ready ? 'ready' : joined ? 'joined' : 'waiting';
 }
 function render(s) {
+  if (s.reason === 'left' && s.winner !== s.seat) {
+    location.replace('./');
+    return;
+  }
   const previous = state;
   if (previous && previous.round !== s.round) {
     $('result').close(); $('again').hidden = true;
@@ -189,6 +194,8 @@ function render(s) {
     $('surrender').hidden = s.solo || s.winner !== null;
     if (s.winner !== null) {
       if ($('confirmSurrender').open) $('confirmSurrender').close();
+      if ($('leavePanel').open) $('leavePanel').close();
+      $('rematch').hidden = s.reason === 'left';
       $('rematch').disabled = !s.solo && s.rematch;
       $('rematch').textContent = s.solo ? 'Play again' : 'Rematch';
       $('rematchStatus').textContent = s.rematch ? 'Waiting for your opponent to accept…' : s.otherRematch ? 'Your opponent wants a rematch.' : '';
@@ -267,6 +274,15 @@ $('pauseGame').onclick = () => send({type:'pause'});
 $('resumeGame').onclick = () => {
   if (state?.pause) send({type:'resume',pauseAt:state.pause.at});
 };
+$('leaveGame').onclick = () => {
+  $('leaveHelp').textContent = state.solo ? 'Return to the home screen?' : 'Your opponent will win and you’ll return to the home screen.';
+  $('leavePanel').showModal();
+};
+$('stay').onclick = () => $('leavePanel').close();
+$('confirmLeave').onclick = () => {
+  if (state.solo) location.replace('./');
+  else if (online) send({type:'leave'});
+};
 $('pausePanel').oncancel = event => event.preventDefault();
 $('surrender').onclick = () => {
   if (online && state?.winner === null) $('confirmSurrender').showModal();
@@ -292,7 +308,7 @@ for (let d=1;d<=9;d++) {
   key.onclick=()=>move(d); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if (!state?.board || state.pause || state.winner !== null || $('confirmSurrender').open || e.altKey) return;
+  if (!state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;

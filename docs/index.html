@@ -22,7 +22,8 @@
 </div><div id="pad" aria-label="Enter a digit"></div><p id="penalty"></p><div class="board-actions"><button id="surrender">Surrender</button><button id="again" hidden>View result</button></div></section>
 <dialog id="pausePanel" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Game paused</h2><p>Playing time <strong id="pauseClock"></strong></p>
 <div class="pause-scores"><div>You <strong id="pauseMe"></strong><small id="myVote"></small></div><div id="pauseOpponent">Opponent <strong id="pauseThem"></strong><small id="theirVote"></small></div></div>
-<p id="resumeStatus" role="status"></p><div class="buttons"><button id="resumeGame">Ready to resume</button></div></dialog>
+<p id="resumeStatus" role="status"></p><div class="buttons"><button id="resumeGame">Ready to resume</button><button id="leaveGame" class="alt">Leave game</button></div></dialog>
+<dialog id="leavePanel" aria-labelledby="leaveTitle" aria-describedby="leaveHelp"><h2 id="leaveTitle">Leave this game?</h2><p id="leaveHelp"></p><div class="buttons"><button id="stay" autofocus>Stay here</button><button id="confirmLeave" class="alt">Leave game</button></div></dialog>
 <dialog id="confirmSurrender" aria-labelledby="surrenderTitle" aria-describedby="surrenderHelp">
 <h2 id="surrenderTitle">Surrender this match?</h2><p id="surrenderHelp">Your opponent will win and the match will end for both players.</p>
 <div class="buttons"><button id="keepPlaying" autofocus>Keep playing</button><button id="giveUp">Yes, surrender</button></div></dialog>

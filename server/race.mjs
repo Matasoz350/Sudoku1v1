@@ -34,7 +34,7 @@ export function change(game, seat, action, now) {
   const round = game.round ?? 1;
   if (action.round !== undefined && action.round !== round) return false;
   if (action.type === 'rematch') {
-    if (game.solo || game.winner === null || action.round !== round || p.rematch) return false;
+    if (game.solo || game.reason === 'left' || game.winner === null || action.round !== round || p.rematch) return false;
     p.rematch = true;
     if (game.players.length === 2 && game.players.every(player => player.rematch)) {
       const next = newRace(game.level);
@@ -59,6 +59,13 @@ export function change(game, seat, action, now) {
     game.start += duration;
     for (const player of game.players) if (player.until > pause.at) player.until += duration;
     game.pause = null;
+  }
+  if (action.type === 'leave' && !game.solo) {
+    game.winner = 1 - seat;
+    game.end = game.pause?.at ?? now;
+    game.reason = 'left';
+    game.pause = null;
+    return true;
   }
   if (game.pause) {
     if (action.type !== 'resume' || action.pauseAt !== pause.at || pause.ready.includes(seat)) return false;

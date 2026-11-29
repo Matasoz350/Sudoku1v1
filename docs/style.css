@@ -83,9 +83,9 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 #race #pad button { font-size:clamp(1.2rem,5.8vw,2rem); }
 .board-actions { justify-content:flex-end; margin-top:10px; }
 #penalty:empty { display:none; }
-#pausePanel { width:min(90vw,380px); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:24px; background:#fffef9; }
+#leavePanel, #pausePanel { width:min(90vw,380px); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:24px; background:#fffef9; }
 #pausePanel h2 { margin:0; }
-#pausePanel::backdrop { background:#18372f; }
+#leavePanel::backdrop, #pausePanel::backdrop { background:#18372f; }
 .pause-scores { display:flex; gap:12px; }
 .pause-scores > div { flex:1; padding:12px; border-radius:9px; background:#e8efe5; }
 .pause-scores strong { display:block; margin:5px 0; }
