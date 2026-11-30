@@ -120,7 +120,8 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 
 #pausePanel:focus, #leavePanel:focus { outline: none; }
 #stay { box-shadow: 0 0 0 2px #fffef9, 0 0 0 4px var(--teal); }
-#stay:focus-visible { outline-offset: -5px; outline: 2px solid #fffef9; }
+#stay:focus { outline: none; }
+#stay:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
 
 /* Reserve room for the live controls first, then fit a square into the remaining space. */
 @media (min-width: 651px) {
