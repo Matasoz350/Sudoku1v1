@@ -10,6 +10,7 @@
 .tile.conflict { background: #f7cbd0; }
 .tile.selected { background: #a9d7c9; color: #124c40; }
 .tile:focus-visible { outline: none; background: #99cebf; }
+#race .tile:not(.given):not(.wrong) { color: #008037; font-weight: 650; }
 .tile.wrong { color: #b42340; }
 .notes { position: absolute; inset: 2px; display: grid; grid-template: repeat(3,1fr) / repeat(3,1fr); color: #395754; font: 550 clamp(.54rem,2.5vw,.88rem)/1 system-ui,sans-serif; }
 .notes span { display: grid; place-items: center; }
