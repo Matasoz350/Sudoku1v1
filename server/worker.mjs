@@ -1,4 +1,4 @@
-import { newRace, join, change, snapshot } from './race.mjs';
+import { newSharedBoard, newRace, join, change, snapshot } from './race.mjs';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export default {
@@ -45,6 +45,7 @@ export class RaceRoom {
         if (!game) {
           const tournament = action.tournament === 'single' || action.tournament === 'elimination';
           game = newRace(action.level ?? (tournament ? 'Easy' : 'Medium'));
+          if (!tournament && !action.solo && action.shared === true) game.shared = newSharedBoard();
           if (tournament) game.tournament = { format: action.tournament, qualified: [] };
           if (!tournament && action.solo === true) {
             game.solo = true;

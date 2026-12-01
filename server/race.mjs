@@ -74,6 +74,38 @@ function nextTournamentRound(game, now) {
   t.spots = cutoff(game);
 }
 
+export function newSharedBoard() {
+  return { owners: Array(81).fill(null), turn: null, deadline: 0 };
+}
+function claimTile(game, seat, action, now) {
+  const board = game.shared;
+  if (board.deadline && now >= board.deadline) {
+    board.turn = 1 - board.turn;
+    board.deadline = 0;
+  }
+  const { index, digit } = action;
+  if (action.type !== 'move' || (board.turn !== null && seat !== board.turn) ||
+      !Number.isInteger(index) || index < 0 || index >= 81 || game.clues[index] ||
+      board.owners[index] !== null || !Number.isInteger(digit) || digit < 1 || digit > 9) return false;
+  const player = game.players[seat];
+  if (digit !== game.solution[index]) {
+    player.mistakes++;
+    return true;
+  }
+  board.owners[index] = seat;
+  for (const p of game.players) p.board[index] = digit;
+  player.filled++;
+  board.turn = seat;
+  board.deadline = now + 10000;
+  if (player.board.every(Boolean)) {
+    const difference = game.players[0].filled - game.players[1].filled;
+    game.winner = difference === 0 ? -1 : difference > 0 ? 0 : 1;
+    game.end = now;
+    board.deadline = 0;
+  }
+  return true;
+}
+
 export function change(game, seat, action, now) {
   const p = game.players[seat];
   const round = game.round ?? 1;
@@ -110,6 +142,7 @@ export function change(game, seat, action, now) {
     p.rematch = true;
     if (game.players.length === 2 && game.players.every(player => player.rematch)) {
       const next = newRace(game.level);
+      if (game.shared) next.shared = newSharedBoard();
       for (const player of game.players) {
         const slot = join(next, player.key);
         next.players[slot].ready = true;
@@ -129,6 +162,7 @@ export function change(game, seat, action, now) {
   if (pause && pause.resumeAt && now >= pause.resumeAt) {
     const duration = pause.resumeAt - pause.at;
     game.start += duration;
+    if (game.shared?.deadline) game.shared.deadline += duration;
     for (const player of game.players) if (player.until > pause.at) player.until += duration;
     game.pause = null;
   }
@@ -155,6 +189,7 @@ export function change(game, seat, action, now) {
     game.reason = 'surrender';
     return true;
   }
+  if (game.shared) return claimTile(game, seat, action, now);
   if (now < p.until) return false;
   p.notes ??= Array(81).fill(0);
   p.history ??= [];
@@ -219,7 +254,7 @@ export function snapshot(game, seat, now) {
     ...game.tournament, out: !!me.out,
     players: game.players.map((p,i) => ({ seat:i, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
   };
-  return { seat, tournament, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  return { seat, tournament, shared: game.shared && { ...game.shared, deadline: game.shared.deadline ? game.shared.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,

@@ -244,3 +244,5 @@ body:has(#home:not([hidden])) main { padding:0; }
   #home .buttons button { padding:8px 12px; }
   #create b { margin-left:3px; }
 }
+#race .tile.blue-digit:not(.given):not(.wrong) { color:#2454a8; }
+#race .tile.red-digit:not(.given):not(.wrong) { color:#a83247; }

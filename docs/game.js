@@ -39,11 +39,19 @@ function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
 }
 function status(message) { $('status').textContent = message; }
+function sharedTurn(t) {
+  const { turn, deadline } = state.shared;
+  return deadline && t >= deadline ? 1 - turn : turn;
+}
 function playable() {
+  if (state?.shared) {
+    const turn = sharedTurn(now());
+    if (turn !== null && turn !== state.seat) return false;
+  }
   return online && !state?.pause && state?.board && state.winner === null && now() >= state.until && !pending;
 }
 function edit(type, digit, tapped = false) {
-  if (!playable()) return;
+  if (!playable() || (state.shared && (type !== 'move' || state.board[selected]))) return;
   if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
   boardAudio.unlock();
   editType = type;
@@ -122,6 +130,9 @@ function paintBoard() {
     const cell = $('grid').children[i];
     if (cell.classList.contains('wave') && Number(cell.dataset.waveDigit) !== state.board[i]) cell.classList.remove('wave');
     const value = state.board[i], marks = state.notes?.[i] || 0;
+    const owner = state.shared?.owners[i];
+    cell.classList.toggle('blue-digit', owner === 0);
+    cell.classList.toggle('red-digit', owner === 1);
     const peer = selected >= 0 && (i%9 === selected%9 || Math.floor(i/9) === Math.floor(selected/9) ||
       (Math.floor(i/27) === Math.floor(selected/27) && Math.floor(i%9/3) === Math.floor(selected%9/3)));
     const same = !!value && value === state.board[selected];
@@ -143,7 +154,7 @@ function paintBoard() {
       cell.replaceChildren(notes);
     } else cell.textContent = value || '';
     cell.setAttribute('aria-label', 'Row '+(1+Math.floor(i/9))+', column '+(1+i%9)+', '+
-      (value || (marks ? 'notes '+label.join(', ') : 'empty'))+(state.wrong?.[i] ? ', incorrect' : ''));
+      (value || (marks ? 'notes '+label.join(', ') : 'empty'))+(owner === 0 ? ', blue' : owner === 1 ? ', red' : '')+(state.wrong?.[i] ? ', incorrect' : ''));
   }
 }
 function tick() {
@@ -175,6 +186,14 @@ function tick() {
   const coolingDown = remaining > 0 && state.winner === null;
   $('mistakeLabel').textContent = coolingDown ? 'Cooldown' : 'Mistakes';
   $('errors').textContent = coolingDown ? formatTime(remaining) : state.solo ? state.mistakes : state.mistakes+' / 3';
+  if (state.shared && state.winner === null) {
+    const time = frozen || t;
+    const turn = sharedTurn(time);
+    const seconds = Math.ceil((state.shared.deadline-time)/1000);
+    $('boardTitle').textContent = turn === null ? 'First tile takes the turn' : turn === state.seat ? 'Your turn' : 'Opponent’s turn';
+    $('clock').textContent = seconds > 0 ? seconds+'s' : 'Untimed';
+    $('errors').textContent = state.mistakes;
+  }
   $('undo').disabled = !playable() || !state.canUndo;
   $('erase').disabled = !playable() || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
   for (const key of $('pad').children) key.disabled = !playable() || key.classList.contains('complete');
@@ -186,13 +205,13 @@ function showResult(s, total) {
   if (resultShown || !s.stats) return;
   resultShown = true;
   $('resultLevel').textContent = s.level+' · Final result';
-  $('outcome').textContent = s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won!' : 'Your opponent won.';
+  $('outcome').textContent = s.winner === -1 ? 'It’s a draw!' : s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won!' : 'Your opponent won.';
   const explanation = s.reason === 'left' ? 'Your opponent left the game. ' : s.reason === 'surrender' ? (s.winner === s.seat ? 'Your opponent surrendered. ' : 'You surrendered. ') : '';
   $('resultTime').textContent = explanation+'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
   $('stats').replaceChildren();
   $('opponentColumn').hidden = s.solo;
   for (const [name,key] of [['Correct tiles','filled'],['Mistakes','mistakes'],['Cooldowns','penalties']]) {
-    if (s.solo && key === 'penalties') continue;
+    if ((s.solo || s.shared) && key === 'penalties') continue;
     const row = document.createElement('tr');
     const heading = document.createElement('th');
     heading.scope = 'row'; heading.textContent = name; row.append(heading);
@@ -217,7 +236,8 @@ function render(s) {
   }
   const previous = state;
   if (pending && s.ack === pending && s.applied && s.round === previous?.round) {
-    if (editType === 'move' && (s.wrong[moveIndex] || !keypadTap)) boardAudio.play(s.wrong[moveIndex] ? 'incorrect' : 'correct');
+    const incorrect = s.wrong[moveIndex] || (s.shared && s.mistakes > previous.mistakes);
+    if (editType === 'move' && (incorrect || !keypadTap)) boardAudio.play(incorrect ? 'incorrect' : 'correct');
     if (editType === 'erase') boardAudio.play('erase');
     if (editType === 'undo') boardAudio.play('tool');
   }
@@ -236,6 +256,13 @@ function render(s) {
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
   $('lobbyLevel').textContent = s.level+' puzzle';
   $('raceLevel').textContent = s.level;
+  if (s.shared) {
+    $('modeTitle').textContent = $('lobbyTitle').textContent = 'Shared board';
+    document.querySelector('#lobby .hint').textContent = 'Either player can claim the first tile. After a timeout, the other player’s first move is untimed.';
+    $('myLabel').textContent = s.seat === 0 ? 'You · Blue' : 'You · Red';
+    $('opponentLabel').textContent = s.seat === 0 ? 'Rival · Red' : 'Rival · Blue';
+    document.querySelector('#race .tools').hidden = true;
+  }
   const t = s.tournament;
   if (t) {
     $('modeTitle').textContent = 'Tournament';
@@ -360,13 +387,13 @@ function connect() {
   socket = new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,version:2,tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,version:2,shared:params.has('shared'),tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
     online=false; pending=false; if ($('confirmSurrender').open) $('confirmSurrender').close(); $('ready').disabled=true;
     if (event.code === 1008) {
-      if (event.reason === 'Code already in use') { createRoom(soloRequested, params.get('tournament')); return; }
+      if (event.reason === 'Code already in use') { createRoom(soloRequested, params.get('tournament'), params.has('shared')); return; }
       screen('home');
       history.replaceState(null,'',location.pathname);
       status(event.reason+'. Check the code or create a new room.');
@@ -376,11 +403,11 @@ function connect() {
     clearTimeout(retry); retry=setTimeout(connect,2000);
   };
 }
-function createRoom(solo = false, tournament = '') {
+function createRoom(solo = false, tournament = '', shared = false) {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const id = solo ? crypto.randomUUID() : Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
   if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',tournament ? $('startLevel').value : $('difficulty').value);
-  location.search='?room='+id+(solo ? '&solo=1' : tournament ? '&tournament='+tournament : '');
+  location.search='?room='+id+(solo ? '&solo=1' : shared ? '&shared=1' : tournament ? '&tournament='+tournament : '');
 }
 for (const option of $('difficulty').options) $('startLevel').add(new Option(option.text, option.value));
 $('startLevel').value = 'Easy';
@@ -389,12 +416,14 @@ $('nameForm').onsubmit = event => {
   const name = $('playerName').value.trim();
   if (name) send({type:'rename',name});
 };
-function challengeTab(tournament) {
+function challengeTab(tournament, shared = false) {
+  $('sharedTab').setAttribute('aria-pressed', shared);
+  $('sharedHelp').hidden = !shared;
   $('levelField').hidden = tournament;
-  $('duelTab').setAttribute('aria-pressed', !tournament);
+  $('duelTab').setAttribute('aria-pressed', !tournament && !shared);
   $('tournamentTab').setAttribute('aria-pressed', tournament);
   $('tournamentOptions').hidden = !tournament;
-  $('makeRoom').textContent = tournament ? 'Create tournament' : 'Create duel';
+  $('makeRoom').textContent = tournament ? 'Create tournament' : shared ? 'Create shared board' : 'Create duel';
   $('formatHelp').textContent = $('format').value === 'single' ? '2–16 players race on one puzzle. First to finish wins.' : '2–16 players race to qualify. Each round gets harder up to Extreme.';
 }
 function openSetup(solo) {
@@ -406,9 +435,10 @@ function openSetup(solo) {
   $('setupTitle').focus({preventScroll:true});
 }
 $('create').onclick = () => openSetup(false);
+$('sharedTab').onclick = () => challengeTab(false,true);
 $('duelTab').onclick = () => challengeTab(false);
 $('tournamentTab').onclick = $('format').onchange = () => challengeTab(true);
-$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : $('format').value);
+$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : $('format').value, !$('sharedHelp').hidden);
 $('solo').onclick = () => openSetup(true);
 $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
@@ -483,7 +513,7 @@ document.addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;
   }
-  if (e.key.toLowerCase() === 'p' && !e.repeat) pencilPressed();
+  if (!state.shared && e.key.toLowerCase() === 'p' && !e.repeat) pencilPressed();
   if (['Delete','Backspace'].includes(e.key)) { e.preventDefault(); edit('erase'); }
   if (/^[1-9]$/.test(e.key) && !e.repeat) move(Number(e.key));
   const step={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];
