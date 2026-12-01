@@ -59,15 +59,41 @@ function advance(game, now) {
   if (game.winner === null) t.votes = [];
 }
 
+export function practiceSeed(game, seat) {
+  const p = game.players[seat];
+  if (p.practiceSeed) return p.practiceSeed;
+  const t = game.tournament;
+  // Older tournaments may no longer have this player's eliminated board.
+  const eliminated = t?.results?.find(row => row.seat === seat && row.status === 'Eliminated');
+  if (eliminated && eliminated.round < (game.round ?? 1)) return null;
+  if (game.winner === null && !(t?.votes && !t.qualified.includes(seat))) return null;
+  if (p.board.every((v,i) => v === game.solution[i])) return null;
+  return { round: game.round ?? 1, level: game.level, clues: game.clues, solution: game.solution,
+    board: p.board, notes: p.notes ?? [], mistakes: p.mistakes + 3*p.penalties };
+}
+
+export function personalGame(seed, key, now) {
+  const game = { clues: seed.clues, solution: seed.solution, level: seed.level, solo:true,
+    start:now, end:0, winner:null, players:[], pause:null };
+  join(game,key);
+  const p = game.players[0];
+  p.board = [...seed.board];
+  p.notes = Array.from({length:81},(_,i) => seed.notes[i] || 0);
+  p.mistakes = seed.mistakes;
+  p.filled = p.board.filter((v,i) => !seed.clues[i] && v === seed.solution[i]).length;
+  return game;
+}
+
 function nextTournamentRound(game, now) {
   const t = game.tournament;
+  const seeds = game.players.map((_,seat) => practiceSeed(game,seat));
   delete t.votes;
   const round = (game.round ?? 1) + 1;
   const levels = ['Easy','Medium','Hard','Expert','Master','Extreme'];
   const next = newRace(levels[Math.min(levels.indexOf(game.level) + 1, levels.length - 1)]);
   Object.assign(game, { round, start: now + 3000, level: next.level, clues: next.clues, solution: next.solution });
   game.players = game.players.map((p,i) => ({
-    key: p.key, name: p.name ?? '', ready: true, out: !t.qualified.includes(i), board: [...next.clues],
+    practiceSeed: seeds[i], key: p.key, name: p.name ?? '', ready: true, out: !t.qualified.includes(i), board: [...next.clues],
     filled: 0, mistakes: 0, penalties: 0, until: 0
   }));
   t.qualified = [];
@@ -254,7 +280,7 @@ export function snapshot(game, seat, now) {
     ...game.tournament, out: !!me.out,
     players: game.players.map((p,i) => ({ seat:i, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
   };
-  return { seat, tournament, shared: game.shared && { ...game.shared, deadline: game.shared.deadline ? game.shared.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  return { seat, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, deadline: game.shared.deadline ? game.shared.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,

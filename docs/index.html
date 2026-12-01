@@ -5,8 +5,8 @@
 <section id="home"><div class="intro"><h1>Sudoku<br><em>Duel.</em></h1><p>Solve at your own pace or race a friend.</p><div class="buttons"><button id="solo" class="alt">Play solo</button><button id="create">Challenge a friend <b>↗</b></button></div><form id="joinRoom"><label for="codeInput">Have a room code?</label><div><input id="codeInput" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><button>Join room</button></div></form></div><div class="poster-space" aria-hidden="true"><div id="poster"></div></div></section>
 <section id="challenge" hidden><div class="card lounge"><div class="setup-heading"><h1 id="setupTitle" tabindex="-1">Challenge a friend</h1><button id="setupRules" class="rules-link" aria-haspopup="dialog">Rules</button></div>
 <div id="challengeTabs" class="buttons challenge-tabs"><button id="duelTab" aria-pressed="true">1v1 duel</button><button id="sharedTab" aria-pressed="false">Tile Rush</button><button id="tournamentTab" aria-pressed="false">Tournament</button></div>
-<p id="sharedHelp" hidden>Claim tiles in your color. Each correct digit gives you another 10 seconds. Most tiles wins.</p><label id="levelField" class="difficulty">Puzzle difficulty<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Expert</option><option>Master</option><option>Extreme</option></select></label>
-<div id="tournamentOptions" hidden><label class="difficulty">Tournament format<select id="format"><option value="elimination">Elimination rounds</option><option value="single">Single race</option></select></label><label class="difficulty">Starting difficulty<select id="startLevel"></select></label><p id="formatHelp"></p></div>
+<label id="levelField" class="difficulty">Puzzle difficulty<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Expert</option><option>Master</option><option>Extreme</option></select></label>
+<div id="tournamentOptions" hidden><label class="difficulty">Tournament format<select id="format"><option value="elimination">Elimination rounds</option><option value="single">Single race</option></select></label><label class="difficulty">Starting difficulty<select id="startLevel"></select></label></div>
 <div class="buttons"><button id="makeRoom">Create duel</button><a href="./">Back</a></div></div></section>
 <section id="soloLoading" hidden><div class="card"><h1>Solo Sudoku</h1><p role="status">Opening your puzzle…</p></div></section>
 <section id="lobby" hidden><div class="card lounge">
@@ -16,7 +16,7 @@
   <div class="seat"><span class="avatar" aria-hidden="true">O</span><strong>Opponent</strong><span class="seat-state" id="otherSeat">Waiting to join</span></div>
 </div>
 <p id="wait" role="status"></p><div id="codePanel" hidden><small>Room code</small><strong id="roomCode"></strong><button id="copyCode">Copy code</button></div>
-<div class="buttons"><button id="ready">Ready to race</button><button id="invite" class="alt">Copy invite link</button></div><p id="copied" role="status"></p><p class="hint">Every three mistakes trigger a cooldown. The first lasts 10 seconds.</p></div></section>
+<div class="buttons"><button id="practiceBoard" hidden>View board</button><button id="ready">Ready to race</button><button id="invite" class="alt">Copy invite link</button></div><p id="copied" role="status"></p></div></section>
 <section id="race" hidden>
 <div class="board-top"><h1 id="boardTitle">Match board</h1><time id="clock">0:00</time><button id="pauseGame" aria-label="Pause game" title="Pause game"><svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg></button><button id="again" hidden>View result</button></div>
 <div class="board-stats"><div><small>Difficulty</small><strong id="raceLevel"></strong></div><div><small id="myLabel">You</small><strong id="mine"></strong></div><div id="opponentScore"><small id="opponentLabel">Opponent</small><strong id="theirs"></strong></div><div><small id="mistakeLabel">Mistakes</small><strong id="errors"></strong></div></div>
@@ -28,12 +28,12 @@
 <dialog id="rulesPanel" aria-labelledby="rulesTitle"><h2 id="rulesTitle"></h2><ul id="rulesList"></ul><form method="dialog" class="buttons"><button autofocus>Got it</button></form></dialog>
 <dialog id="pausePanel" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Game paused</h2><p>Playing time <strong id="pauseClock"></strong></p>
 <div class="pause-scores"><div>You <strong id="pauseMe"></strong><small id="myVote"></small></div><div id="pauseOpponent">Opponent <strong id="pauseThem"></strong><small id="theirVote"></small></div></div>
-<p id="resumeStatus" role="status"></p><div class="buttons"><button id="resumeGame">Ready to resume</button><button id="leaveGame" class="alt">Leave game</button></div></dialog>
+<p id="resumeStatus" role="status"></p><div class="buttons"><button id="resumeGame">Ready to resume</button><a class="matchReturn" hidden>Match results</a><button id="leaveGame" class="alt">Leave game</button></div></dialog>
 <dialog id="leavePanel" aria-labelledby="leaveTitle" aria-describedby="leaveHelp"><h2 id="leaveTitle">Leave this game?</h2><p id="leaveHelp"></p><div class="buttons"><button id="stay" autofocus>Stay here</button><button id="confirmLeave" class="alt">Leave game</button></div></dialog>
 <dialog id="confirmSurrender" aria-labelledby="surrenderTitle" aria-describedby="surrenderHelp">
 <h2 id="surrenderTitle">Surrender this match?</h2><p id="surrenderHelp">Your opponent will win and the match will end for both players.</p>
 <div class="buttons"><button id="keepPlaying" autofocus>Keep playing</button><button id="giveUp">Yes, surrender</button></div></dialog>
 <dialog id="result" aria-labelledby="outcome"><span class="level" id="resultLevel"></span>
 <h2 id="outcome"></h2><p id="resultTime"></p><table><thead><tr><th scope="col">Match stats</th><th scope="col">You</th><th id="opponentColumn" scope="col">Opponent</th></tr></thead><tbody id="stats"></tbody></table>
-<p id="rematchStatus" role="status"></p><div class="buttons"><button id="rematch">Rematch</button><a href="./">Home</a><button class="alt" id="review">View board</button></div></dialog>
+<p id="rematchStatus" role="status"></p><div class="buttons"><button id="rematch">Rematch</button><a class="matchReturn" hidden>Match results</a><a href="./">Home</a><button class="alt" id="review">View board</button></div></dialog>
 <p id="status" role="status"></p></main></body></html>

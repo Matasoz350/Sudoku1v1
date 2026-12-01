@@ -13,8 +13,15 @@ document.addEventListener('selectstart', event => {
 });
 const params = new URLSearchParams(location.search);
 const room = params.get('room');
+if (room && params.has('practice')) {
+  for (const link of document.querySelectorAll('.matchReturn')) {
+    link.hidden = false;
+    link.href = '?room='+encodeURIComponent(room);
+  }
+}
 const soloRequested = params.has('solo');
 let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
+let leavingRoom = false;
 let pencil = false, sequence = 0, resultShown = false;
 let editType, keypadTap;
 function playButtonTap() {
@@ -205,7 +212,7 @@ function formatTime(seconds) {
 function showResult(s, total) {
   if (resultShown || !s.stats) return;
   resultShown = true;
-  $('resultLevel').textContent = s.level+' · Final result';
+  $('resultLevel').textContent = s.level+(params.has('practice') ? ' · Personal board' : ' · Final result');
   $('outcome').textContent = s.winner === -1 ? 'It’s a draw!' : s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won!' : 'Your opponent won.';
   const explanation = s.reason === 'left' ? 'Your opponent left the game. ' : s.reason === 'surrender' ? (s.winner === s.seat ? 'Your opponent surrendered. ' : 'You surrendered. ') : '';
   $('resultTime').textContent = explanation+'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
@@ -231,7 +238,7 @@ function seatStatus(id, joined, ready) {
   label.parentElement.dataset.state = ready ? 'ready' : joined ? 'joined' : 'waiting';
 }
 function render(s) {
-  if (s.reason === 'left' && s.winner !== s.seat) {
+  if (s.reason === 'left' && s.winner !== s.seat && leavingRoom) {
     location.replace('./');
     return;
   }
@@ -251,16 +258,16 @@ function render(s) {
     if (pencil) togglePencil();
   }
   $('modeTitle').textContent = s.solo ? 'Solo' : '1 vs 1';
-  $('boardTitle').textContent = s.solo ? 'Solo Sudoku' : 'Match board';
+  $('boardTitle').textContent = params.has('practice') ? 'Personal board' : s.solo ? 'Solo Sudoku' : 'Match board';
   $('opponentScore').hidden = s.solo;
 
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
+  $('practiceBoard').hidden = !s.tournament || !s.practiceRound;
   $('lobbyRules').disabled = false;
   $('lobbyLevel').textContent = s.level+' puzzle';
   $('raceLevel').textContent = s.level;
   if (s.shared) {
     $('modeTitle').textContent = $('lobbyTitle').textContent = 'Tile Rush';
-    document.querySelector('#lobby .hint').textContent = 'Either player can claim the first tile. After a timeout, the other player’s first move is untimed.';
     $('myLabel').textContent = s.seat === 0 ? 'You · Blue' : 'You · Red';
     $('opponentLabel').textContent = s.seat === 0 ? 'Rival · Red' : 'Rival · Blue';
     document.querySelector('#race .tools').hidden = true;
@@ -389,7 +396,7 @@ function connect() {
   socket = new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,version:2,shared:params.has('shared'),tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,version:2,practice:params.has('practice') ? Number(params.get('practice')) : undefined,shared:params.has('shared'),tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
@@ -456,18 +463,16 @@ function showRules(mode) {
 $('setupRules').onclick = () => {
   if ($('challengeTabs').hidden) return showRules('solo');
   if (!$('tournamentOptions').hidden) return showRules($('format').value);
-  showRules($('sharedHelp').hidden ? 'duel' : 'rush');
+  showRules($('sharedTab').getAttribute('aria-pressed') === 'true' ? 'rush' : 'duel');
 };
 $('lobbyRules').onclick = () => showRules(state.tournament?.format ?? (state.shared ? 'rush' : 'duel'));
 function challengeTab(tournament, shared = false) {
   $('sharedTab').setAttribute('aria-pressed', shared);
-  $('sharedHelp').hidden = !shared;
   $('levelField').hidden = tournament;
   $('duelTab').setAttribute('aria-pressed', !tournament && !shared);
   $('tournamentTab').setAttribute('aria-pressed', tournament);
   $('tournamentOptions').hidden = !tournament;
   $('makeRoom').textContent = tournament ? 'Create tournament' : shared ? 'Create Tile Rush room' : 'Create duel';
-  $('formatHelp').textContent = $('format').value === 'single' ? '2–16 players race on one puzzle. First to finish wins.' : '2–16 players race to qualify. Each round gets harder up to Extreme.';
 }
 function openSetup(solo) {
   screen('challenge');
@@ -481,7 +486,7 @@ $('create').onclick = () => openSetup(false);
 $('sharedTab').onclick = () => challengeTab(false,true);
 $('duelTab').onclick = () => challengeTab(false);
 $('tournamentTab').onclick = $('format').onchange = () => challengeTab(true);
-$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : $('format').value, !$('sharedHelp').hidden);
+$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : $('format').value, $('sharedTab').getAttribute('aria-pressed') === 'true');
 $('solo').onclick = () => openSetup(true);
 $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
@@ -523,7 +528,7 @@ $('leaveGame').onclick = () => {
 $('stay').onclick = () => $('leavePanel').close();
 $('confirmLeave').onclick = () => {
   if (state.solo) location.replace('./');
-  else if (online) send({type:'leave'});
+  else if (online) { leavingRoom = true; send({type:'leave'}); }
 };
 $('pausePanel').oncancel = event => event.preventDefault();
 $('surrender').onclick = () => {
@@ -534,7 +539,11 @@ $('giveUp').onclick = () => {
   if (online && state?.winner === null) send({type:'surrender'});
   $('confirmSurrender').close();
 };
-$('review').onclick = () => $('result').close();
+function viewBoard() {
+  if (!state.practiceRound) return $('result').close();
+  location.search = '?room='+room+'&solo=1&practice='+state.practiceRound;
+}
+$('review').onclick = $('practiceBoard').onclick = viewBoard;
 $('ready').onclick = () => send({type:state?.tournament?.votes ? 'roundReady' : state?.tournament ? 'start' : 'ready'});
 for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';

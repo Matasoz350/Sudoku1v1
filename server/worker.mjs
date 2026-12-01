@@ -1,4 +1,4 @@
-import { newSharedBoard, newRace, join, change, snapshot } from './race.mjs';
+import { practiceSeed, personalGame, newSharedBoard, newRace, join, change, snapshot } from './race.mjs';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export default {
@@ -32,6 +32,28 @@ export class RaceRoom {
         const keys = Array.from({length: game.playerCount}, (_,i) => 'player:'+i);
         const rows = await this.ctx.storage.get(keys);
         game.players = keys.map(k => rows.get(k));
+      }
+      const attachment = ws.deserializeAttachment();
+      if (attachment?.practice || (action.type === 'join' && Number.isInteger(action.practice))) {
+        let storageKey = attachment?.practice;
+        let personal;
+        if (!storageKey) {
+          const seat = game?.players.findIndex(p => p.key === action.key) ?? -1;
+          if (seat < 0) return ws.close(1008, 'Player not found');
+          storageKey = 'practice:'+seat+':'+action.practice;
+          personal = await this.ctx.storage.get(storageKey);
+          if (!personal) {
+            const seed = practiceSeed(game, seat);
+            if (!seed || seed.round !== action.practice) return ws.close(1008, 'Board unavailable');
+            personal = personalGame(seed, action.key, Date.now());
+            await this.ctx.storage.put(storageKey,personal);
+          }
+          ws.serializeAttachment({ practice:storageKey });
+        } else personal = await this.ctx.storage.get(storageKey);
+        const now = Date.now();
+        const applied = !['join','sync'].includes(action.type) && change(personal,0,action,now);
+        if (applied) await this.ctx.storage.put(storageKey,personal);
+        return ws.send(JSON.stringify({ ...snapshot(personal,0,now), ack:action.id, applied }));
       }
       const priorRound = game?.round;
       let seat = ws.deserializeAttachment()?.seat;
