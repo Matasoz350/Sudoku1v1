@@ -255,3 +255,23 @@ body:has(#home:not([hidden])) main { padding:0; }
 #rulesPanel h2 { margin:0; }
 #rulesList { padding-left:1.2em; line-height:1.45; }
 #rulesList li + li { margin-top:.55em; }
+
+#rushScoreboard { display:grid; grid-template-columns:1fr minmax(7.5rem,1.15fr) 1fr; align-items:center; gap:8px; padding:6px 4px; }
+.rush-side,#rushTimer { display:grid; justify-items:center; align-content:center; font-variant-numeric:tabular-nums; }
+.rush-side { gap:2px; }
+.rush-side i { width:10px; height:10px; border-radius:3px; background:#a4aaa7; }
+.rush-side i.lit { background:#188449; box-shadow:0 0 0 3px #1884491a; }
+.rush-side strong { font-size:clamp(1.7rem,5vw,2.2rem); line-height:1.15; }
+.rush-side small,#rushTurn { font-size:.78rem; font-weight:650; }
+.rush-blue { color:#2454a8; }
+.rush-red { color:#a83247; }
+#rushTimer { height:76px; gap:2px; border-radius:16px; background:#155f5110; color:var(--teal); }
+#rushTimer[data-color=blue] { color:#2454a8; background:#2454a815; }
+#rushTimer[data-color=red] { color:#a83247; background:#a8324715; }
+#rushSeconds { font-size:clamp(2rem,7vw,2.65rem); line-height:1; }
+#race:has(#rushScoreboard:not([hidden])) { position:relative; }
+#rushScoreboard:not([hidden]) ~ .board-top { position:absolute; right:0; top:88px; }
+#rushScoreboard:not([hidden]) ~ .board-top :is(h1,time),
+#rushScoreboard:not([hidden]) ~ .board-stats :is(:nth-child(2),:nth-child(3)):is(div) { display:none; }
+#rushScoreboard:not([hidden]) ~ .board-stats { justify-content:flex-start; min-height:48px; gap:14px; padding:4px 100px 8px 4px; }
+#rushScoreboard:not([hidden]) ~ .board-stats > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; font-size:.84rem; }

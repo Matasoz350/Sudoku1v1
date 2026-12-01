@@ -194,12 +194,16 @@ function tick() {
   const coolingDown = remaining > 0 && state.winner === null;
   $('mistakeLabel').textContent = coolingDown ? 'Cooldown' : 'Mistakes';
   $('errors').textContent = coolingDown ? formatTime(remaining) : state.solo ? state.mistakes : state.mistakes+' / 3';
-  if (state.shared && state.winner === null) {
+  if (state.shared) {
     const time = frozen || t;
     const turn = sharedTurn(time);
-    const seconds = Math.ceil((state.shared.deadline-time)/1000);
-    $('boardTitle').textContent = turn === null ? 'First tile takes the turn' : turn === state.seat ? 'Your turn' : 'Opponent’s turn';
-    $('clock').textContent = seconds > 0 ? seconds+'s' : 'Untimed';
+    const active = online && !state.pause && state.winner === null;
+    const tenths = Math.min(100, Math.ceil((state.shared.deadline-time)/100));
+    $('rushTimer').dataset.color = state.winner !== null || turn === null ? '' : turn === 0 ? 'blue' : 'red';
+    $('rushSeconds').textContent = state.winner !== null ? '—' : tenths > 0 ? (tenths/10).toFixed(1) : '∞';
+    $('rushTurn').textContent = state.winner !== null ? 'Finished' : turn === null ? 'Either player' : turn === state.seat ? 'Your turn' : 'Opponent’s turn';
+    $('blueLight').classList.toggle('lit', active && turn !== 1);
+    $('redLight').classList.toggle('lit', active && turn !== 0);
     $('errors').textContent = state.mistakes;
   }
   $('undo').disabled = !playable() || !state.canUndo;
@@ -266,7 +270,12 @@ function render(s) {
   $('lobbyRules').disabled = false;
   $('lobbyLevel').textContent = s.level+' puzzle';
   $('raceLevel').textContent = s.level;
+  $('rushScoreboard').hidden = !s.shared;
   if (s.shared) {
+    $('blueLabel').textContent = s.seat === 0 ? 'Blue · You' : 'Blue · Rival';
+    $('redLabel').textContent = s.seat === 1 ? 'Red · You' : 'Red · Rival';
+    $('blueCount').textContent = s.seat === 0 ? s.filled : s.otherFilled;
+    $('redCount').textContent = s.seat === 1 ? s.filled : s.otherFilled;
     $('modeTitle').textContent = $('lobbyTitle').textContent = 'Tile Rush';
     $('myLabel').textContent = s.seat === 0 ? 'You · Blue' : 'You · Red';
     $('opponentLabel').textContent = s.seat === 0 ? 'Rival · Red' : 'Rival · Blue';
@@ -579,4 +588,4 @@ if (room) {
     status('Multiplayer setup is incomplete. Set the Worker URL in docs/config.js.');
   else connect();
 }
-setInterval(tick,200);
+setInterval(tick,100);
