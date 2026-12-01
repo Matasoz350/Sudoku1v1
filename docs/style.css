@@ -246,3 +246,12 @@ body:has(#home:not([hidden])) main { padding:0; }
 }
 #race .tile.blue-digit:not(.given):not(.wrong) { color:#2454a8; }
 #race .tile.red-digit:not(.given):not(.wrong) { color:#a83247; }
+
+.setup-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.rules-link { flex:none; padding:6px 11px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--teal); font-size:.84rem; font-weight:650; }
+#lobbyRules { margin-left:auto; }
+#rulesPanel { width:min(92vw,420px); max-height:85svh; border:1px solid var(--line); border-radius:16px; padding:24px; color:var(--ink); background:#fffef9; }
+#rulesPanel::backdrop { background:#142a26a8; }
+#rulesPanel h2 { margin:0; }
+#rulesList { padding-left:1.2em; line-height:1.45; }
+#rulesList li + li { margin-top:.55em; }

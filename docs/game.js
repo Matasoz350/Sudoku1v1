@@ -33,6 +33,7 @@ const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const now = () => Date.now() + offset;
 function screen(id) {
+  if (id !== 'challenge' && id !== 'lobby' && $('rulesPanel').open) $('rulesPanel').close();
   for (const name of ['home','challenge','soloLoading','lobby','race']) $(name).hidden = id !== name;
 }
 function send(message) {
@@ -254,10 +255,11 @@ function render(s) {
   $('opponentScore').hidden = s.solo;
 
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
+  $('lobbyRules').disabled = false;
   $('lobbyLevel').textContent = s.level+' puzzle';
   $('raceLevel').textContent = s.level;
   if (s.shared) {
-    $('modeTitle').textContent = $('lobbyTitle').textContent = 'Shared board';
+    $('modeTitle').textContent = $('lobbyTitle').textContent = 'Tile Rush';
     document.querySelector('#lobby .hint').textContent = 'Either player can claim the first tile. After a timeout, the other player’s first move is untimed.';
     $('myLabel').textContent = s.seat === 0 ? 'You · Blue' : 'You · Red';
     $('opponentLabel').textContent = s.seat === 0 ? 'Rival · Red' : 'Rival · Blue';
@@ -416,6 +418,47 @@ $('nameForm').onsubmit = event => {
   const name = $('playerName').value.trim();
   if (name) send({type:'rename',name});
 };
+const cooldownRule = 'Every three mistakes trigger a cooldown. The first lasts 10 seconds, and later cooldowns last longer.';
+const modeRules = {
+  solo: ['Solo Sudoku',
+    'Fill each row, column, and 3×3 box with the digits 1–9, using each digit once.',
+    'Use Pencil for possible digits. Incorrect entries appear in red and count as mistakes.',
+    'Complete the puzzle at your own pace.'],
+  duel: ['1v1 Duel',
+    'Both players press Ready, then race on separate copies of the same puzzle.',
+    cooldownRule,
+    'The first player to complete their board wins. Surrendering gives your opponent the win.'],
+  rush: ['Tile Rush',
+    'Share one board. The host claims blue tiles and the guest claims red tiles.',
+    'Either player can open. The first correct digit scores a tile and starts a 10-second turn. Each correct digit resets the timer. A mistake earns no tile or extra time.',
+    'When time runs out, the turn passes. The next player has unlimited time until their first correct digit.',
+    'When the board is full, the player with the most tiles wins. Equal scores are a draw.'],
+  single: ['Tournament · Single race',
+    'The host starts once 2–16 players have joined. Everyone gets the same puzzle at the chosen difficulty.',
+    cooldownRule,
+    'The first correct finish wins and ends the race for everyone.'],
+  elimination: ['Tournament · Elimination',
+    'The host starts with 2–16 players. Everyone gets the same puzzle each round.',
+    'The fastest finishers advance. Depending on the starting field, the next cutoff is 8, 4, or 2 players. In the final, the first finisher wins.',
+    cooldownRule,
+    'After each round, check the standings. All qualifiers must press Ready for the next countdown. Eliminated players can watch. Difficulty rises each round up to Extreme.']
+};
+function showRules(mode) {
+  const [title, ...rules] = modeRules[mode];
+  $('rulesTitle').textContent = title+' rules';
+  $('rulesList').replaceChildren(...rules.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+  $('rulesPanel').showModal();
+}
+$('setupRules').onclick = () => {
+  if ($('challengeTabs').hidden) return showRules('solo');
+  if (!$('tournamentOptions').hidden) return showRules($('format').value);
+  showRules($('sharedHelp').hidden ? 'duel' : 'rush');
+};
+$('lobbyRules').onclick = () => showRules(state.tournament?.format ?? (state.shared ? 'rush' : 'duel'));
 function challengeTab(tournament, shared = false) {
   $('sharedTab').setAttribute('aria-pressed', shared);
   $('sharedHelp').hidden = !shared;
@@ -423,7 +466,7 @@ function challengeTab(tournament, shared = false) {
   $('duelTab').setAttribute('aria-pressed', !tournament && !shared);
   $('tournamentTab').setAttribute('aria-pressed', tournament);
   $('tournamentOptions').hidden = !tournament;
-  $('makeRoom').textContent = tournament ? 'Create tournament' : shared ? 'Create shared board' : 'Create duel';
+  $('makeRoom').textContent = tournament ? 'Create tournament' : shared ? 'Create Tile Rush room' : 'Create duel';
   $('formatHelp').textContent = $('format').value === 'single' ? '2–16 players race on one puzzle. First to finish wins.' : '2–16 players race to qualify. Each round gets harder up to Extreme.';
 }
 function openSetup(solo) {

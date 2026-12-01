@@ -3,14 +3,14 @@
 <body><header><a href="./" aria-label="Sudoku Duel home"><img class="brand-icon" src="./icons/duel-180.png" width="36" height="36" alt=""> Sudoku Duel</a><span id="modeTitle">Sudoku</span></header>
 <main>
 <section id="home"><div class="intro"><h1>Sudoku<br><em>Duel.</em></h1><p>Solve at your own pace or race a friend.</p><div class="buttons"><button id="solo" class="alt">Play solo</button><button id="create">Challenge a friend <b>↗</b></button></div><form id="joinRoom"><label for="codeInput">Have a room code?</label><div><input id="codeInput" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><button>Join room</button></div></form></div><div class="poster-space" aria-hidden="true"><div id="poster"></div></div></section>
-<section id="challenge" hidden><div class="card lounge"><h1 id="setupTitle" tabindex="-1">Challenge a friend</h1>
-<div id="challengeTabs" class="buttons challenge-tabs"><button id="duelTab" aria-pressed="true">1v1 duel</button><button id="sharedTab" aria-pressed="false">Shared board</button><button id="tournamentTab" aria-pressed="false">Tournament</button></div>
+<section id="challenge" hidden><div class="card lounge"><div class="setup-heading"><h1 id="setupTitle" tabindex="-1">Challenge a friend</h1><button id="setupRules" class="rules-link" aria-haspopup="dialog">Rules</button></div>
+<div id="challengeTabs" class="buttons challenge-tabs"><button id="duelTab" aria-pressed="true">1v1 duel</button><button id="sharedTab" aria-pressed="false">Tile Rush</button><button id="tournamentTab" aria-pressed="false">Tournament</button></div>
 <p id="sharedHelp" hidden>Claim tiles in your color. Each correct digit gives you another 10 seconds. Most tiles wins.</p><label id="levelField" class="difficulty">Puzzle difficulty<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Expert</option><option>Master</option><option>Extreme</option></select></label>
 <div id="tournamentOptions" hidden><label class="difficulty">Tournament format<select id="format"><option value="elimination">Elimination rounds</option><option value="single">Single race</option></select></label><label class="difficulty">Starting difficulty<select id="startLevel"></select></label><p id="formatHelp"></p></div>
 <div class="buttons"><button id="makeRoom">Create duel</button><a href="./">Back</a></div></div></section>
 <section id="soloLoading" hidden><div class="card"><h1>Solo Sudoku</h1><p role="status">Opening your puzzle…</p></div></section>
 <section id="lobby" hidden><div class="card lounge">
-<div class="lounge-head"><h1 id="lobbyTitle">Match room</h1><span id="lobbyLevel" class="level"></span></div>
+<div class="lounge-head"><h1 id="lobbyTitle">Match room</h1><button id="lobbyRules" class="rules-link" aria-haspopup="dialog" disabled>Rules</button><span id="lobbyLevel" class="level"></span></div>
 <form id="nameForm" hidden><label for="playerName">Your tournament name</label><div><input id="playerName" maxlength="24" required placeholder="Nickname" autocomplete="off"><button>Save name</button></div></form><ol id="standings" hidden></ol><div class="seats" aria-live="polite">
   <div class="seat"><span class="avatar" aria-hidden="true">Y</span><strong>You</strong><span class="seat-state" id="mySeat">Connecting</span></div>
   <div class="seat"><span class="avatar" aria-hidden="true">O</span><strong>Opponent</strong><span class="seat-state" id="otherSeat">Waiting to join</span></div>
@@ -25,6 +25,7 @@
   <button id="erase" title="Erase this tile (Delete)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 14 9-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 8H8l-5-5z M8 9l9 8 M12 20h10"/></svg>Erase</button>
   <button id="pencil" title="Toggle pencil mode (P)" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16 11-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L8 20l-5 1z M13 6l5 5"/></svg>Pencil <small id="mode">Off</small></button>
 </div><div id="pad" aria-label="Enter a digit"></div><div class="board-actions"><button id="surrender">Surrender</button></div></section>
+<dialog id="rulesPanel" aria-labelledby="rulesTitle"><h2 id="rulesTitle"></h2><ul id="rulesList"></ul><form method="dialog" class="buttons"><button autofocus>Got it</button></form></dialog>
 <dialog id="pausePanel" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Game paused</h2><p>Playing time <strong id="pauseClock"></strong></p>
 <div class="pause-scores"><div>You <strong id="pauseMe"></strong><small id="myVote"></small></div><div id="pauseOpponent">Opponent <strong id="pauseThem"></strong><small id="theirVote"></small></div></div>
 <p id="resumeStatus" role="status"></p><div class="buttons"><button id="resumeGame">Ready to resume</button><button id="leaveGame" class="alt">Leave game</button></div></dialog>
