@@ -27,7 +27,32 @@
     const row=el('div');row.className='profile-row';
     row.append(el('span',label),...actions);return row;
   }
+  function avatar(name) {
+    $('avatarLabel').textContent=name || 'Profile';
+    $('openProfile').setAttribute('aria-label',name ? 'Open profile for '+name : 'Open profile');
+    $('openProfile').title=name || 'Profile';
+  }
+  async function restoreAvatar() {
+    const token=key();
+    const cached=localStorage.getItem('sudoku-profile-name');
+    avatar(token && cached);
+    if(!token || room) return;
+    try {
+      const account=await api('me',{},token);
+      if(key()!==token) return;
+      localStorage.setItem('sudoku-profile-name',account.name);
+      avatar(account.name);
+    } catch(error) {
+      if(key()===token && error.message==='Please sign in again.') clearLogin();
+    }
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key==='sudoku-login') restoreAvatar();
+  });
+  restoreAvatar();
   function setMember() {
+    avatar(me?.name);
+    if(me) localStorage.setItem('sudoku-profile-name',me.name);
     $('profileGuest').hidden=!!me;
     $('profileMember').hidden=!me;
     $('profileTitle').textContent=me ? me.name : 'Player profile';
@@ -106,7 +131,7 @@
   $('friendInvite').onclick=()=>run(()=>open(true));
   panel.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>run(()=>show(b.dataset.page)));
   function clearLogin(){
-    localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();
+    avatar();localStorage.removeItem('sudoku-profile-name');localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();
   }
   function authTab(signin){
     $('signup').hidden=signin;$('signin').hidden=!signin;$('legacyAccess').hidden=!signin;
