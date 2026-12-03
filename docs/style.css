@@ -275,3 +275,5 @@ body:has(#home:not([hidden])) main { padding:0; }
 #rushScoreboard:not([hidden]) ~ .board-stats :is(:nth-child(2),:nth-child(3)):is(div) { display:none; }
 #rushScoreboard:not([hidden]) ~ .board-stats { justify-content:flex-start; min-height:48px; gap:14px; padding:4px 100px 8px 4px; }
 #rushScoreboard:not([hidden]) ~ .board-stats > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; font-size:.84rem; }
+
+#rushScoreboard:not([hidden]) ~ .tools { grid-template-columns:1fr; }

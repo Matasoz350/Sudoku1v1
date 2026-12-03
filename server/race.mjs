@@ -110,11 +110,16 @@ function claimTile(game, seat, action, now) {
     board.deadline = 0;
   }
   const { index, digit } = action;
-  if (action.type !== 'move' || (board.turn !== null && seat !== board.turn) ||
-      !Number.isInteger(index) || index < 0 || index >= 81 || game.clues[index] ||
-      board.owners[index] !== null || !Number.isInteger(digit) || digit < 1 || digit > 9) return false;
+  if (!Number.isInteger(index) || index < 0 || index >= 81 || game.clues[index] || board.owners[index] !== null) return false;
   const player = game.players[seat];
+  if (action.type === 'erase' && player.board[index]) {
+    player.board[index] = 0;
+    return true;
+  }
+  if (action.type !== 'move' || (board.turn !== null && seat !== board.turn) ||
+      !Number.isInteger(digit) || digit < 1 || digit > 9 || player.board[index] === digit) return false;
   if (digit !== game.solution[index]) {
+    player.board[index] = digit;
     player.mistakes++;
     return true;
   }
@@ -123,7 +128,7 @@ function claimTile(game, seat, action, now) {
   player.filled++;
   board.turn = seat;
   board.deadline = now + 10000;
-  if (player.board.every(Boolean)) {
+  if (player.board.every((v,i) => v === game.solution[i])) {
     const difference = game.players[0].filled - game.players[1].filled;
     game.winner = difference === 0 ? -1 : difference > 0 ? 0 : 1;
     game.end = now;
@@ -238,7 +243,7 @@ export function change(game, seat, action, now) {
       if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
       if (action.type === 'note' && !value) {
         p.notes[index] ^= 1 << digit;
-      } else if (action.type === 'move' && value !== digit) {
+      } else if (action.type === 'move' && value !== digit && value !== game.solution[index]) {
         p.board[index] = digit;
         p.notes[index] = 0;
         if (digit !== game.solution[index] && ++p.mistakes === 3 && !game.solo) {

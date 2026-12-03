@@ -51,15 +51,17 @@ function sharedTurn(t) {
   const { turn, deadline } = state.shared;
   return deadline && t >= deadline ? 1 - turn : turn;
 }
-function playable() {
-  if (state?.shared) {
+function playable(type = 'move') {
+  if (state?.shared && type !== 'erase') {
     const turn = sharedTurn(now());
     if (turn !== null && turn !== state.seat) return false;
   }
   return online && !state?.pause && state?.board && state.winner === null && now() >= state.until && !pending;
 }
 function edit(type, digit, tapped = false) {
-  if (!playable() || (state.shared && (type !== 'move' || state.board[selected]))) return;
+  if (!playable(type)) return;
+  if (type === 'move' && state.board[selected] && !state.wrong[selected]) return;
+  if (state.shared && type !== 'move' && !(type === 'erase' && state.wrong[selected])) return;
   if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
   boardAudio.unlock();
   editType = type;
@@ -98,7 +100,7 @@ function completionWave(s, origin) {
     return i;
   });
   const complete = group => group.length === 9 && group.every(i => s.board[i] && !s.wrong[i]);
-  const targets = s.winner === s.seat ? cells : new Set(groups.filter(complete).flat());
+  const targets = (s.shared ? s.winner !== null : s.winner === s.seat) ? cells : new Set(groups.filter(complete).flat());
   const delays = new Set();
   let duration = 0;
   for (const i of targets) {
@@ -207,7 +209,7 @@ function tick() {
     $('errors').textContent = state.mistakes;
   }
   $('undo').disabled = !playable() || !state.canUndo;
-  $('erase').disabled = !playable() || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
+  $('erase').disabled = !playable('erase') || (state.shared && !state.wrong[selected]) || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
   for (const key of $('pad').children) key.disabled = !playable() || key.classList.contains('complete');
 }
 function formatTime(seconds) {
@@ -253,8 +255,11 @@ function render(s) {
     if (editType === 'erase') boardAudio.play('erase');
     if (editType === 'undo') boardAudio.play('tool');
   }
-  const placed = pending && s.ack === pending && previous?.round === s.round &&
+  let placed = pending && s.ack === pending && previous?.round === s.round &&
     s.filled === previous.filled + 1 ? moveIndex : -1;
+  if (s.shared && previous?.shared && previous.round === s.round && previous.board && s.board) {
+    placed = s.shared.owners.findIndex((owner,i) => owner !== null && previous.shared.owners[i] === null);
+  }
   if (previous && previous.round !== s.round) {
     clearTimeout(finishTimer); finishTimer = 0;
     $('result').close(); $('again').hidden = true;
@@ -279,7 +284,7 @@ function render(s) {
     $('modeTitle').textContent = $('lobbyTitle').textContent = 'Tile Rush';
     $('myLabel').textContent = s.seat === 0 ? 'You · Blue' : 'You · Red';
     $('opponentLabel').textContent = s.seat === 0 ? 'Rival · Red' : 'Rival · Blue';
-    document.querySelector('#race .tools').hidden = true;
+    $('undo').hidden = $('pencil').hidden = true;
   }
   const t = s.tournament;
   if (t) {
