@@ -112,7 +112,23 @@
       if(!best.length) elements.push(el('p','Complete a puzzle to record a time.'));
       if(!friend){
         elements.push(el('h3','Match history'));
-        for(const r of history)elements.push(line(r.mode+' · '+r.level,el('small',new Date(r.ended).toLocaleDateString()+' · '+r.outcome+(r.place?' #'+r.place:'')+' · '+r.tiles+' tiles · '+r.mistakes+' mistakes')));
+        if(history.length){
+          const list=el('ol');
+          list.className='match-history';
+          for(const match of history){
+            const item=el('li'), header=el('div'), details=el('div');
+            header.className='match-heading';
+            details.className='match-details';
+            header.append(el('strong',match.mode),el('span',match.outcome+(match.place?' · #'+match.place:'')));
+            const date=new Date(match.ended).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+            item.append(header,el('small',match.level+' · '+date));
+            if(match.solve!=null) details.append(el('span',time(match.solve)+' solve'));
+            details.append(el('span',match.tiles+(match.tiles===1?' tile':' tiles')),el('span',match.mistakes+(match.mistakes===1?' mistake':' mistakes')));
+            item.append(details);
+            list.append(item);
+          }
+          elements.push(list);
+        }
         if(!history.length)elements.push(el('p','No recorded games yet.'));
         if(offset)elements.push(button('Previous',()=>show(page,null,offset-20)));
         if(offset+history.length<stats.games)elements.push(button('Next',()=>show(page,null,offset+20)));

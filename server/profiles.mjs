@@ -135,7 +135,7 @@ export class PlayerDirectory {
       const stats=this.rows("SELECT COUNT(*) AS games, COUNT(CASE WHEN mode='1v1 Duel' AND outcome='Won' THEN 1 END) AS wins, COALESCE(SUM(CASE WHEN mode='Tile Rush' THEN tiles END),0) AS claims FROM results WHERE player=?",owner)[0];
       const best=this.rows('SELECT level, MIN(solve) AS time FROM results WHERE player=? AND solve IS NOT NULL GROUP BY level ORDER BY time',owner);
       const offset=Number.isSafeInteger(data.offset)&&data.offset>0?data.offset:0;
-      const history=owner===id?this.rows('SELECT ended,mode,level,outcome,tiles,mistakes,place FROM results WHERE player=? ORDER BY ended DESC,match LIMIT 20 OFFSET ?',id,offset):[];
+      const history=owner===id?this.rows('SELECT ended,mode,level,outcome,tiles,mistakes,place,solve FROM results WHERE player=? ORDER BY ended DESC,match LIMIT 20 OFFSET ?',id,offset):[];
       return Response.json({stats,best,history});
     } else return fail('Unknown action.');
     this.notify(id,peer);

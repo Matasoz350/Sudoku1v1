@@ -104,9 +104,9 @@ export class RaceRoom {
         if(seat<0) return ws.close(1008,'Room is full');
         const player=game.players[seat];
         if(player.profile && player.profile!==profile?.code) return ws.close(1008,'Sign in to your profile');
-        if(profile && !player.profile && game.winner===null){
+        if(profile && game.winner===null){
           player.profile=profile.code;
-          player.name ||= profile.name;
+          player.name = profile.name;
         }
         ws.serializeAttachment({ seat, version: action.version === 2 ? 2 : 1 });
       } else if (action.type === 'sync') {

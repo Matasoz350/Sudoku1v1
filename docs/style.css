@@ -180,10 +180,6 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 #standings { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:6px; }
 #standings li { padding:8px 10px; background:#e8efe5; border-radius:6px; }
 
-#nameForm label { display:block; margin-bottom:6px; font-weight:650; }
-#nameForm div { display:flex; gap:8px; }
-#playerName { flex:1; min-width:0; padding:10px; font:inherit; border:1px solid var(--line); border-radius:8px; user-select:text; -webkit-user-select:text; }
-#nameForm button { border:0; border-radius:8px; background:var(--teal); color:white; padding:8px 14px; }
 #standings li { overflow-wrap:anywhere; }
 
 #standings.results-list { grid-template-columns:1fr; }
@@ -342,3 +338,11 @@ body:has(#home:not([hidden])) main { padding:0; }
 #activityBadge { position:absolute; top:1px; right:1px; width:10px; height:10px; border-radius:50%; background:#bc3043; box-shadow:0 0 0 2px #f6f4ec; }
 #profilePanel .send-invite { background:var(--teal); color:white; }
 #profilePanel .send-invite:disabled { background:#e3e5e2; color:#525a55; opacity:1; }
+
+.match-history { list-style:none; margin:0; padding:0; }
+.match-history li { padding:12px 0; border-top:1px solid var(--line); }
+.match-heading,.match-details { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
+.match-heading { justify-content:space-between; }
+.match-heading span { padding:3px 9px; border-radius:12px; font-size:.8rem; font-weight:650; color:var(--teal); background:#e5eee7; }
+.match-history small { display:block; margin:3px 0 8px; color:#52645c; }
+.match-details { font-size:.875rem; font-variant-numeric:tabular-nums; }

@@ -150,12 +150,6 @@ export function change(game, seat, action, now) {
       if (t.votes.length === t.qualified.length) nextTournamentRound(game, now);
       return true;
     }
-    if (!game.start && action.type === 'rename' && typeof action.name === 'string') {
-      const name = action.name.replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').trim().replace(/\s+/g, ' ');
-      if (!name || name.length > 24) return false;
-      p.name = name;
-      return true;
-    }
     if (!game.start && seat === 0 && action.type === 'start' && game.players.length >= 2) {
       t.spots = cutoff(game);
       game.start = now + 3000;

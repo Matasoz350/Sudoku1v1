@@ -297,7 +297,7 @@ function render(s) {
     if (t.results && (t.votes || s.winner !== null)) {
       screen('lobby');
       document.querySelector('.seats').hidden = true;
-      for (const id of ['nameForm','codePanel','invite']) $(id).hidden = true;
+      for (const id of ['codePanel','invite']) $(id).hidden = true;
       $('lobbyTitle').textContent = s.winner === null ? 'Round '+s.round+' results' :
         s.winner === s.seat ? 'You won the tournament!' : t.players[s.winner].name+' wins!';
       $('standings').hidden = false;
@@ -326,8 +326,6 @@ function render(s) {
       $('lobbyTitle').textContent = s.winner !== null ? (s.winner === s.seat ? 'You won the tournament!' : t.players[s.winner].name+' wins!') :
         !s.start ? 'Tournament lobby' : t.out ? 'Spectating' : t.qualified.includes(s.seat) ? 'You qualified!' : 'Round '+s.round;
       document.querySelector('.seats').hidden = true;
-      $('nameForm').hidden = !!s.start;
-      if (!previous) $('playerName').value = t.players[s.seat].name;
       $('standings').hidden = false;
       const sorted = [...t.players].sort((a,b) => Number(a.out)-Number(b.out) || b.filled-a.filled);
       $('standings').replaceChildren(...sorted.map(p => {
@@ -435,11 +433,6 @@ function createRoom(solo = false, tournament = '', shared = false) {
 }
 for (const option of $('difficulty').options) $('startLevel').add(new Option(option.text, option.value));
 $('startLevel').value = 'Easy';
-$('nameForm').onsubmit = event => {
-  event.preventDefault();
-  const name = $('playerName').value.trim();
-  if (name) send({type:'rename',name});
-};
 const cooldownRule = 'Every three mistakes trigger a cooldown. The first lasts 10 seconds, and later cooldowns last longer.';
 const modeRules = {
   solo: ['Solo Sudoku',
