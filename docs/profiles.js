@@ -35,9 +35,11 @@
   async function open(inLobby) {
     inviting=inLobby;section=inLobby?'friends':'stats';
     panel.showModal();
-    if(key()) me=await api('me');
+    if(key()) {
+      try { me=await api('me'); } catch(error) { if(error.message!=='Please sign in again.') throw error; clearLogin(); }
+    }
     setMember();
-    if(me) await show(section);
+    if(me) await show(me.username ? section : 'account');
   }
   function time(ms) {const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
   async function show(page,friend=null,offset=0) {
@@ -83,7 +85,19 @@
       if(!invites.length) elements.push(el('p','No invites. Refresh after a friend invites you.'));
       for(const invite of invites) elements.push(line(invite.name+' · '+invite.mode,button('Join',async()=>{await api('dismiss',{room:invite.room});location.search='?room='+encodeURIComponent(invite.room);}),button('Dismiss',async()=>{await api('dismiss',{room:invite.room});await show(page);})));
     } else {
-      elements.push(el('h3','Sign in on another device'),el('p','Keep your private key somewhere safe. Anyone with it can sign in as you.'),button('Copy private sign-in key',async()=>{await navigator.clipboard.writeText(key());status.textContent='Private key copied.';}),button('Show private key',()=>{const input=el('input');input.readOnly=true;input.value=key();input.setAttribute('aria-label','Private sign-in key');content.replaceChildren(input);input.select();}),button('Sign out',()=>{localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();setMember();}));
+      if(me.username) {
+        elements.push(el('h3','Account details'),line('Username',el('b',me.username)),line('Friend code',el('b',me.code)));
+      } else {
+        const form=el('form'), user=el('input'), pass=el('input');
+        user.value=me.name;user.autocomplete='username';user.required=true;user.maxLength=24;
+        pass.type='password';pass.autocomplete='new-password';pass.required=true;pass.minLength=10;pass.maxLength=128;
+        const u=el('label','Username'),p=el('label','New password');u.append(user);p.append(pass);
+        form.append(u,p,el('button','Save password'));
+        form.onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('upgrade',{username:user.value,password:pass.value})));};
+        elements.push(el('h3','Set up password sign-in'),el('p','Choose a username and a password of at least 10 characters for this profile.'),form);
+      }
+      elements.push(button('Sign out',async()=>{await api('logout');clearLogin();setMember();authTab(true);}));
+
     }
     if(version===revision) content.replaceChildren(...elements);
   }
@@ -91,18 +105,28 @@
   $('openProfile').onclick=()=>run(()=>open(false));
   $('friendInvite').onclick=()=>run(()=>open(true));
   panel.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>run(()=>show(b.dataset.page)));
-  async function login(token,create){
-    me=await api(create?'create':'me',create?{name:$('nickname').value}:{},token);
-    if(inviting && !key()) {
-      const guestKey=localStorage.getItem('duel-player-'+room);
-      if(guestKey) localStorage.setItem('duel-player-'+room+me.code,guestKey);
-    }
-    localStorage.setItem('sudoku-profile-code',me.code);
-    localStorage.setItem('sudoku-login',token);$('loginKey').value='';
-    setMember();
-    if(inviting && socket) {socket.onclose=null;socket.close();connect();}
-    await show(inviting?'friends':create?'account':'stats');
+  function clearLogin(){
+    localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();
   }
-  $('signup').onsubmit=e=>{e.preventDefault();const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');run(()=>login(token,true));};
-  $('signin').onsubmit=e=>{e.preventDefault();run(()=>login($('loginKey').value.trim(),false));};
+  function authTab(signin){
+    $('signup').hidden=signin;$('signin').hidden=!signin;$('legacyAccess').hidden=!signin;
+    $('newAccount').setAttribute('aria-pressed',String(!signin));$('existingAccount').setAttribute('aria-pressed',String(signin));
+    status.textContent='';
+  }
+  $('newAccount').onclick=()=>authTab(false);$('existingAccount').onclick=()=>authTab(true);
+  async function finish(profile){
+    if(inviting && !key()){
+      const guestKey=localStorage.getItem('duel-player-'+room);
+      if(guestKey)localStorage.setItem('duel-player-'+room+profile.code,guestKey);
+    }
+    const {token,...identity}=profile;
+    me=identity;localStorage.setItem('sudoku-profile-code',me.code);localStorage.setItem('sudoku-login',token);
+    for(const id of ['signin','signup','recover']) $(id).reset();
+    setMember();
+    if(inviting && socket){socket.onclose=null;socket.close();connect();}
+    await show(!me.username?'account':inviting?'friends':'stats');
+  }
+  $('signup').onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('create',{username:$('nickname').value,password:$('newPassword').value})));};
+  $('signin').onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('login',{username:$('loginName').value,password:$('loginPassword').value})));};
+  $('recover').onsubmit=e=>{e.preventDefault();run(async()=>{const token=$('loginKey').value.trim();await finish({...await api('me',{},token),token});});};
 })();

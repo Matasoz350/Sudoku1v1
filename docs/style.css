@@ -291,3 +291,25 @@ body:has(#home:not([hidden])) #openProfile { display:inline-block; }
 .profile-row { padding:8px 0; border-bottom:1px solid var(--line); }
 .profile-row span { flex:1; overflow-wrap:anywhere; }
 #profileStatus:empty { display:none; }
+
+.home-title { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.home-title #openProfile { align-self:flex-end; margin-bottom:.3em; padding:9px 16px; }
+#profilePanel { padding:0; border:0; border-radius:22px; box-shadow:0 16px 70px #112c2540; }
+#profilePanel .setup-heading { background:#174c42; color:#fffef9; align-items:center; padding:20px 24px; }
+#profilePanel .setup-heading h2 { font-size:clamp(1.35rem,5vw,1.8rem); overflow-wrap:anywhere; }
+#profilePanel .setup-heading button { background:#ffffff19; color:white; border:1px solid #ffffff47; border-radius:999px; }
+#profileGuest,#profileMember { padding:18px clamp(14px,4vw,24px) 20px; }
+#profilePanel nav,#profilePanel .auth-tabs { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:3px; margin:0 0 18px; padding:4px; background:#edf1e9; border-radius:12px; }
+#profilePanel nav button,#profilePanel .auth-tabs button { padding:10px 2px; font-size:.86rem; background:transparent; }
+#profilePanel :is(nav,.auth-tabs) button[aria-pressed=true] { background:#fffef9; color:#155f51; box-shadow:0 1px 5px #16392b22; }
+#profilePanel form:not([method]) { display:grid; gap:14px; align-items:end; }
+#profilePanel label { display:grid; gap:5px; font-size:.9rem; font-weight:650; }
+#profilePanel input { width:100%; min-height:42px; }
+#profilePanel form:not([method]) button { min-height:42px; }
+#profileContent h3 { margin:20px 0 8px; }
+#profileContent h3:first-child { margin-top:0; }
+#profileContent .profile-row { padding:10px 12px; border-bottom-color:#dbe5dc; background:#f3f5ee; border-radius:8px; margin-bottom:4px; }
+#profileContent .profile-row b { color:#155f51; }
+#profileContent > button { margin:6px 6px 0 0; }
+#profilePanel details { font-size:.88rem; color:#425e54; }
+#profileStatus:not(:empty) { margin:0; padding:0 20px 16px; }

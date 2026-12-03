@@ -1,4 +1,7 @@
 const schema = [
+  'CREATE TABLE IF NOT EXISTS passwords(code TEXT PRIMARY KEY, username TEXT COLLATE NOCASE UNIQUE, salt TEXT, verifier TEXT)',
+  'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, code TEXT, expires INTEGER)',
+  'CREATE TABLE IF NOT EXISTS auth_limits(bucket TEXT PRIMARY KEY, attempts INTEGER, until INTEGER)',
   'CREATE TABLE IF NOT EXISTS profiles(code TEXT PRIMARY KEY, name TEXT NOT NULL, credential TEXT UNIQUE NOT NULL)',
   'CREATE TABLE IF NOT EXISTS links(a TEXT, b TEXT, sender TEXT, accepted INTEGER DEFAULT 0, PRIMARY KEY(a,b))',
   'CREATE INDEX IF NOT EXISTS links_b ON links(b)',
@@ -14,8 +17,15 @@ async function digest(key) {
   const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 }
+const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b=>b.toString(16).padStart(2,'0')).join('');
+async function passwordHash(password,salt) {
+  const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},material,256);
+  return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
+}
 export class PlayerDirectory {
   constructor(ctx,env) {
+    this.storage=ctx.storage;
     this.sql=ctx.storage.sql;
     this.env=env;
     for(const stmt of schema) this.sql.exec(stmt);
@@ -29,18 +39,42 @@ export class PlayerDirectory {
       return Response.json(true);
     }
     const token=request.headers.get('Authorization')?.replace(/^Bearer /,'');
-    if(!/^[a-f0-9]{64}$/.test(token || '')) return fail('Enter a valid private sign-in key.');
-    const credential=await digest(token);
-    let me=this.rows('SELECT code,name FROM profiles WHERE credential=?',credential)[0];
-    if(path==='/api/create' && !me) {
-      const name=typeof data.name==='string' && data.name.trim();
-      if(!name || name.length>24) return fail('Choose a nickname of 1–24 characters.');
-      const code=crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase();
-      this.sql.exec('INSERT INTO profiles VALUES(?,?,?)',code,name,credential);
-      me={code,name};
+    const credential=/^[a-f0-9]{64}$/.test(token || '') ? await digest(token) : '';
+    let me=this.rows(`SELECT p.code,p.name,w.username FROM profiles p LEFT JOIN passwords w ON w.code=p.code
+      WHERE p.credential=? OR p.code=(SELECT code FROM sessions WHERE token=? AND expires>?)`,credential,credential,Date.now())[0];
+    if(path==='/api/create' || path==='/api/login' || path==='/api/upgrade'){
+      const username=typeof data.username==='string' ? data.username.trim() : '';
+      const password=data.password;
+      if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) return fail('Use 3–24 letters, numbers, dots, dashes or underscores for your username.');
+      if(typeof password!=='string' || password.length<10 || password.length>128) return fail('Use a password of 10–128 characters.');
+      if(path==='/api/upgrade' && (!me || me.username)) return fail('Open your original profile to set its password.');
+      const now=Date.now();
+      this.sql.exec('DELETE FROM auth_limits WHERE until<=?',now);
+      const bucket=(request.headers.get('CF-Connecting-IP') || 'local')+':'+path;
+      this.sql.exec('INSERT INTO auth_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1',bucket,now+600000);
+      if(this.rows('SELECT attempts FROM auth_limits WHERE bucket=?',bucket)[0].attempts>30) return fail('Too many attempts. Try again in ten minutes.');
+      const existing=this.rows('SELECT * FROM passwords WHERE username=?',username)[0];
+      const login=path==='/api/login';
+      if(!login && existing) return fail('That username is taken.');
+      const salt=login && existing ? existing.salt : randomToken();
+      const verifier=await passwordHash(password,salt);
+      if(login && (!existing || existing.verifier!==verifier)) return fail('Username or password is incorrect.');
+      const code=login ? existing.code : path==='/api/upgrade' ? me.code : crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase();
+      const session=randomToken(), sessionHash=await digest(session);
+      const savedName=login ? existing.username : username;
+      if(!login && this.rows('SELECT 1 FROM passwords WHERE username=? OR code=?',username,code).length) return fail('Username or profile already registered.');
+      this.storage.transactionSync(()=>{
+        if(path==='/api/create') this.sql.exec('INSERT INTO profiles VALUES(?,?,?)',code,username,randomToken());
+        if(!login) this.sql.exec('INSERT INTO passwords VALUES(?,?,?,?)',code,username,salt,verifier);
+        if(path==='/api/upgrade') this.sql.exec('UPDATE profiles SET name=?,credential=? WHERE code=?',username,randomToken(),code);
+        this.sql.exec('DELETE FROM sessions WHERE expires<=?',now);
+        this.sql.exec('INSERT INTO sessions VALUES(?,?,?)',sessionHash,code,now+90*86400000);
+      });
+      return Response.json({code,name:savedName,username:savedName,token:session},{headers:{'Cache-Control':'no-store'}});
     }
-    if(!me) return Response.json({error:'Sign-in key not recognized.'},{status:401});
-    if(path==='/identity' || path==='/api/create' || path==='/api/me') return Response.json(me);
+    if(!me) return Response.json({error:'Please sign in again.'},{status:401});
+    if(path==='/api/logout'){this.sql.exec('DELETE FROM sessions WHERE token=?',credential);return Response.json(true);}
+    if(path==='/identity' || path==='/api/me') return Response.json(me);
     const id=me.code, peer=String(data.code || '').trim().toUpperCase();
     const [a,b]=[id,peer].sort();
     const link=this.rows('SELECT * FROM links WHERE a=? AND b=?',a,b)[0];
