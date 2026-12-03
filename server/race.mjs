@@ -86,6 +86,7 @@ export function personalGame(seed, key, now) {
 
 function nextTournamentRound(game, now) {
   const t = game.tournament;
+  const lastLevel = game.level;
   const seeds = game.players.map((_,seat) => practiceSeed(game,seat));
   delete t.votes;
   const round = (game.round ?? 1) + 1;
@@ -93,7 +94,7 @@ function nextTournamentRound(game, now) {
   const next = newRace(levels[Math.min(levels.indexOf(game.level) + 1, levels.length - 1)]);
   Object.assign(game, { round, start: now + 3000, level: next.level, clues: next.clues, solution: next.solution });
   game.players = game.players.map((p,i) => ({
-    practiceSeed: seeds[i], key: p.key, name: p.name ?? '', ready: true, out: !t.qualified.includes(i), board: [...next.clues],
+    profile:p.profile, roundLevel: t.qualified.includes(i) ? next.level : (p.roundLevel || lastLevel), practiceSeed: seeds[i], key: p.key, name: p.name ?? '', ready: true, out: !t.qualified.includes(i), board: [...next.clues],
     filled: 0, mistakes: 0, penalties: 0, until: 0
   }));
   t.qualified = [];
@@ -176,6 +177,7 @@ export function change(game, seat, action, now) {
       if (game.shared) next.shared = newSharedBoard();
       for (const player of game.players) {
         const slot = join(next, player.key);
+        next.players[slot].profile = player.profile;
         next.players[slot].ready = true;
       }
       Object.assign(game, next, { round: round + 1, reason: null, start: now + 3000 });

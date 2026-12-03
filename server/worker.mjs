@@ -1,9 +1,15 @@
+import { directory, records } from './profiles.mjs';
+export { PlayerDirectory } from './profiles.mjs';
 import { practiceSeed, personalGame, newSharedBoard, newRace, join, change, snapshot } from './race.mjs';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/api/')) {
+      if (request.method !== 'POST') return new Response('POST required',{status:405});
+      return directory(env).fetch(request);
+    }
     if (!path.startsWith('/room/')) return env.ASSETS.fetch(request);
     const id = path.slice(6);
     if (!uuid.test(id) && !/^[A-HJ-NP-Z2-9]{8}$/.test(id)) return new Response('Invalid room', { status: 400 });
@@ -14,8 +20,16 @@ export default {
 };
 
 export class RaceRoom {
-  constructor(ctx) { this.ctx = ctx; }
-  fetch() {
+  constructor(ctx,env) { this.ctx = ctx; this.env=env; }
+  async fetch(request) {
+    if (new URL(request.url).pathname === '/invite-info') {
+      const id=await request.text();
+      const game=await this.ctx.storage.get('race');
+      if(!game || game.solo || game.start) return new Response(null,{status:409});
+      const players=game.players || [...(await this.ctx.storage.get(Array.from({length:game.playerCount},(_,i)=>'player:'+i))).values()];
+      if(!players.some(p=>p.profile===id) || players.length >= (game.tournament?16:2)) return new Response(null,{status:409});
+      return new Response(game.tournament?'Tournament':game.shared?'Tile Rush':'1v1 Duel');
+    }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
@@ -55,6 +69,7 @@ export class RaceRoom {
         if (applied) await this.ctx.storage.put(storageKey,personal);
         return ws.send(JSON.stringify({ ...snapshot(personal,0,now), ack:action.id, applied }));
       }
+      const finishedBefore = game?.winner != null;
       const priorRound = game?.round;
       let seat = ws.deserializeAttachment()?.seat;
       const now = Date.now();
@@ -74,26 +89,58 @@ export class RaceRoom {
             game.start = now;
           }
         }
-        seat = join(game, action.key);
-        if (seat < 0) return ws.close(1008, 'Room is full');
+        let profile;
+        if (action.token) {
+          const identity=await directory(this.env).fetch('https://internal/identity',{
+            method:'POST',headers:{Authorization:'Bearer '+action.token},body:'{}'
+          });
+          if(!identity.ok) return ws.close(1008,'Profile sign-in expired');
+          profile=await identity.json();
+        }
+        seat=profile ? game.players.findIndex(p=>p.profile===profile.code) : -1;
+        if(seat<0) seat=join(game,action.key);
+        if(seat<0) return ws.close(1008,'Room is full');
+        const player=game.players[seat];
+        if(player.profile && player.profile!==profile?.code) return ws.close(1008,'Sign in to your profile');
+        if(profile && !player.profile && game.winner===null){
+          player.profile=profile.code;
+          player.name ||= profile.name;
+        }
         ws.serializeAttachment({ seat, version: action.version === 2 ? 2 : 1 });
       } else if (action.type === 'sync') {
         return ws.send(JSON.stringify({ ...this.view(ws, game, seat, now), ack: action.id }));
       } else if (!change(game, seat, action, now)) {
         return ws.send(JSON.stringify({ ...this.view(ws, game, seat, now), ack: action.id }));
       }
+      const rows={race:game};
       if (game.tournament) {
-        const { players, ...room } = game;
-        const rows = { race: { ...room, playerCount: players.length } };
-        if (priorRound !== game.round) players.forEach((p,i) => { rows['player:'+i] = p; });
-        else rows['player:'+seat] = players[seat];
-        await this.ctx.storage.put(rows);
-      } else await this.ctx.storage.put('race', game);
+        const {players,...room}=game;
+        rows.race={...room,playerCount:players.length};
+        if(priorRound!==game.round) players.forEach((p,i)=>{rows['player:'+i]=p;});
+        else rows['player:'+seat]=players[seat];
+      }
+      const batch=!finishedBefore && game.winner!==null && game.players.some(p=>p.profile)
+        ? records(game,this.ctx.id.toString()) : [];
+      if(batch.length) {
+        rows['results:'+(game.round??1)]=batch;
+        await this.ctx.storage.transaction(async tx=>{
+          await tx.put(rows);
+          await tx.setAlarm(Date.now()+100);
+        });
+      } else await this.ctx.storage.put(rows);
       for (const peer of this.ctx.getWebSockets()) {
         const slot = peer.deserializeAttachment()?.seat;
         if (slot !== undefined && peer.readyState === 1) peer.send(JSON.stringify({ ...this.view(peer, game, slot, now), applied: peer === ws && action.id !== undefined, ack: peer === ws ? action.id : undefined }));
       }
     });
+  }
+  async alarm() {
+    const batches=await this.ctx.storage.list({prefix:'results:'});
+    for(const [key,batch] of batches) {
+      const response=await directory(this.env).fetch('https://internal/record',{method:'POST',body:JSON.stringify(batch)});
+      if(!response.ok) throw new Error('Result delivery failed');
+      await this.ctx.storage.delete(key);
+    }
   }
   view(ws, game, seat, now) {
     const view = snapshot(game, seat, now);

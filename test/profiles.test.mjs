@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {PlayerDirectory,records} from '../server/profiles.mjs';
+
+test('private accounts, mutual friends, manual invites and idempotent official history',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const sql={exec:(query,...args)=>db.prepare(query).all(...args)};
+  const env={ROOMS:{idFromName:v=>v,get:()=>({fetch:()=>new Response('Tile Rush')})}};
+  const dir=new PlayerDirectory({storage:{sql}},env);
+  const call=(path,key,data={})=>dir.fetch(new Request('https://internal/'+path,{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify(data)}));
+  const ka='a'.repeat(64), kb='b'.repeat(64);
+  const a=await (await call('api/create',ka,{name:'Blue'})).json();
+  const b=await (await call('api/create',kb,{name:'Red'})).json();
+  assert.equal((await call('api/me',a.code)).ok,false);
+  assert.deepEqual(await (await call('api/me',ka)).json(),a);
+  await call('api/request',ka,{code:b.code});
+  assert.equal((await call('api/invite',ka,{code:b.code,room:'ABCD2345'})).ok,false);
+  await call('api/accept',kb,{code:a.code});
+  assert.ok((await call('api/invite',ka,{code:b.code,room:'ABCD2345'})).ok);
+  assert.equal((await (await call('api/invites',kb)).json())[0].room,'ABCD2345');
+  const batch=records({clues:[0,0],level:'Hard',end:12001,start:1,winner:0,players:[{profile:a.code,filled:2,mistakes:1,penalties:0}]},'room');
+  await call('record',null,batch);await call('record',null,batch);
+  const result=await (await call('api/stats',ka)).json();
+  assert.equal(result.stats.games,1);assert.equal(result.best[0].time,12000);
+  assert.equal((await (await call('api/stats',kb,{code:a.code})).json()).history.length,0);
+  await call('api/remove',kb,{code:a.code});
+  assert.equal((await call('api/stats',kb,{code:a.code})).ok,false);
+  assert.deepEqual(await (await call('api/invites',kb)).json(),[]);
+});

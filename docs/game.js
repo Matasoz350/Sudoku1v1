@@ -9,7 +9,7 @@ document.addEventListener('touchmove', event => {
   if (event.touches.length > 1) event.preventDefault();
 }, { passive: false });
 document.addEventListener('selectstart', event => {
-  if (!event.target.closest('input')) event.preventDefault();
+  if (!event.target.closest('input, #profilePanel')) event.preventDefault();
 });
 const params = new URLSearchParams(location.search);
 const room = params.get('room');
@@ -271,6 +271,7 @@ function render(s) {
   $('opponentScore').hidden = s.solo;
 
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
+  $('friendInvite').hidden = !!s.start || s.solo;
   $('practiceBoard').hidden = !s.tournament || !s.practiceRound;
   $('lobbyRules').disabled = false;
   $('lobbyLevel').textContent = s.level+' puzzle';
@@ -404,13 +405,13 @@ function connect() {
   const base = new URL(window.SUDOKU_SERVER || location.origin);
   base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
   base.pathname='/room/'+room;
-  const slot = 'duel-player-'+room;
+  const slot = 'duel-player-'+room+(localStorage.getItem('sudoku-profile-code') || '');
   let key = localStorage.getItem(slot);
   if (!key) { key=crypto.randomUUID(); localStorage.setItem(slot,key); }
   socket = new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,version:2,practice:params.has('practice') ? Number(params.get('practice')) : undefined,shared:params.has('shared'),tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,token:localStorage.getItem('sudoku-login') || undefined,version:2,practice:params.has('practice') ? Number(params.get('practice')) : undefined,shared:params.has('shared'),tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => render(JSON.parse(event.data));
   socket.onclose = event => {
@@ -574,7 +575,7 @@ for (let d=1;d<=9;d++) {
   key.onclick=()=>move(d, true); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if ($('race').hidden || !state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
+  if ($('profilePanel').open || $('race').hidden || !state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;

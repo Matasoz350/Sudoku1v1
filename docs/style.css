@@ -277,3 +277,17 @@ body:has(#home:not([hidden])) main { padding:0; }
 #rushScoreboard:not([hidden]) ~ .board-stats > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; font-size:.84rem; }
 
 #rushScoreboard:not([hidden]) ~ .tools { grid-template-columns:1fr; }
+
+#openProfile { display:none; }
+body:has(#home:not([hidden])) #openProfile { display:inline-block; }
+#profilePanel { width:min(94vw,480px); max-height:85svh; border:1px solid var(--line); border-radius:16px; background:#fffef9; color:var(--ink); padding:22px; }
+#profilePanel::backdrop { background:#142a269c; }
+#profilePanel h2 { margin:0; }
+#profilePanel nav,#profilePanel form,.profile-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+#profilePanel nav,#profilePanel form:not([method]),#profilePanel details { margin:14px 0; }
+#profilePanel button { padding:8px 12px; border:0; border-radius:8px; background:#e1eadb; color:var(--ink); font-weight:650; }
+#profilePanel button[aria-pressed=true],#profilePanel form:not([method]) button { background:var(--teal); color:white; }
+#profilePanel input { display:block; min-width:0; max-width:100%; font:inherit; font-size:16px; padding:8px; border:1px solid var(--line); border-radius:6px; user-select:text; -webkit-user-select:text; }
+.profile-row { padding:8px 0; border-bottom:1px solid var(--line); }
+.profile-row span { flex:1; overflow-wrap:anywhere; }
+#profileStatus:empty { display:none; }
