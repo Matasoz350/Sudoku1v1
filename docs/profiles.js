@@ -1,4 +1,5 @@
 (() => {
+  if (/iPhone/.test(navigator.userAgent)) document.documentElement.classList.add('iphone');
   const panel=$('profilePanel'), content=$('profileContent'), status=$('profileStatus');
   let me, section='stats', inviting=false, revision=0;
   const key=()=>localStorage.getItem('sudoku-login');

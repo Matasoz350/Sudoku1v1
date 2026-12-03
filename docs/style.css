@@ -313,3 +313,27 @@ body:has(#home:not([hidden])) main { padding:0; }
 #profileContent > button { margin:6px 6px 0 0; }
 #profilePanel details { font-size:.88rem; color:#425e54; }
 #profileStatus:not(:empty) { margin:0; padding:0 20px 16px; }
+
+.iphone .home-title { position:relative; }
+.iphone #openProfile {
+  position:absolute;
+  right:clamp(14px,10vw,64px);
+  bottom:0;
+  width:clamp(70px,23vw,100px);
+}
+.iphone #openProfile svg { width:clamp(56px,16vw,72px); height:auto; }
+@media (min-width:651px) and (hover:hover) and (pointer:fine) {
+  html:not(.iphone) #openProfile {
+    position:absolute;
+    top:12px;
+    right:clamp(16px,3vw,52px);
+    width:112px;
+    max-width:none;
+    z-index:1;
+  }
+  html:not(.iphone) #openProfile svg { width:68px; height:68px; }
+}
+@media (max-width:650px) and (orientation:portrait) {
+  .iphone #home { grid-template-columns:minmax(0,1fr); }
+  .iphone #home .buttons button { min-width:0; }
+}
