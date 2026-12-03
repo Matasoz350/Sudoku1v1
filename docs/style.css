@@ -337,3 +337,8 @@ body:has(#home:not([hidden])) main { padding:0; }
   .iphone #home { grid-template-columns:minmax(0,1fr); }
   .iphone #home .buttons button { min-width:0; }
 }
+
+#activityBell { position:relative; flex:none; margin-left:12px; margin-right:auto; width:36px; height:36px; display:grid; place-items:center; background:#e2ece4; border:0; border-radius:50%; color:var(--teal); }
+#activityBadge { position:absolute; top:1px; right:1px; width:10px; height:10px; border-radius:50%; background:#bc3043; box-shadow:0 0 0 2px #f6f4ec; }
+#profilePanel .send-invite { background:var(--teal); color:white; }
+#profilePanel .send-invite:disabled { background:#e3e5e2; color:#525a55; opacity:1; }

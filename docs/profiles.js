@@ -9,6 +9,37 @@
     if(!response.ok) throw new Error(result.error||'Please try again.');
     return result;
   }
+  let stream,retry,expiry,activityRevision=0;
+  function badge(count) {
+    $('activityBadge').hidden=!count;
+    $('activityBell').setAttribute('aria-label',count?'Activity, '+count+' pending':'Activity');
+  }
+  async function refreshActivity(token) {
+    const version=++activityRevision;
+    const data=await api('activity',{},token);
+    if(version!==activityRevision || token!==key()) return;
+    badge(data.requests.length+data.invites.length);
+    clearTimeout(expiry);
+    if(data.invites.length) expiry=setTimeout(()=>refreshActivity(token).catch(()=>{}),Math.max(1,Math.min(...data.invites.map(i=>i.expires))-Date.now()+100));
+    if(panel.open && me && section==='invites') await show('invites',null,0,data);
+  }
+  function connectActivity() {
+    activityRevision++;
+    clearTimeout(retry);clearTimeout(expiry);
+    if(stream){stream.onclose=null;stream.close();stream=null;}
+    const token=key();
+    $('activityBell').hidden=!token;
+    badge(0);
+    if(!token || document.hidden) return;
+    const url=new URL('/activity-stream',window.SUDOKU_SERVER || location.origin);
+    url.protocol=url.protocol==='https:'?'wss:':'ws:';
+    const ws=stream=new WebSocket(url);
+    ws.onopen=()=>ws.send(token);
+    ws.onmessage=()=>refreshActivity(token).catch(()=>{});
+    ws.onclose=e=>{if(e.code!==1008 && token===key() && !document.hidden)retry=setTimeout(connectActivity,5000);};
+  }
+  document.addEventListener('visibilitychange',connectActivity);
+  connectActivity();
   function el(tag,text) {
     const node=document.createElement(tag);
     if(text!==undefined) node.textContent=text;
@@ -48,7 +79,7 @@
     }
   }
   window.addEventListener('storage',event=>{
-    if(event.key==='sudoku-login') restoreAvatar();
+    if(event.key==='sudoku-login'){restoreAvatar();connectActivity();}
   });
   restoreAvatar();
   function setMember() {
@@ -58,17 +89,17 @@
     $('profileMember').hidden=!me;
     $('profileTitle').textContent=me ? me.name : 'Player profile';
   }
-  async function open(inLobby) {
-    inviting=inLobby;section=inLobby?'friends':'stats';
+  async function open(inLobby,page=inLobby?'friends':'stats') {
+    inviting=inLobby;section=page;
     panel.showModal();
     if(key()) {
       try { me=await api('me'); } catch(error) { if(error.message!=='Please sign in again.') throw error; clearLogin(); }
     }
     setMember();
-    if(me) await show(me.username ? section : 'account');
+    if(me) await show(me.username || section==='invites' ? section : 'account');
   }
   function time(ms) {const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-  async function show(page,friend=null,offset=0) {
+  async function show(page,friend=null,offset=0,activity=null) {
     const version=++revision;
     section=page;
     const elements=[];
@@ -87,7 +118,7 @@
         if(offset+history.length<stats.games)elements.push(button('Next',()=>show(page,null,offset+20)));
       }
     } else if(page==='friends') {
-      const friends=await api('friends');
+      const friends=await api('friends',{room:inviting?room:null});
       elements.push(el('h3',inviting?'Invite friends to this room':'Friends'),line('Your friend code',el('b',me.code)),button('Copy friend code',async()=>{await navigator.clipboard.writeText(me.code);status.textContent='Friend code copied.';}));
       const form=el('form'),input=el('input');input.placeholder='Friend code';input.setAttribute('aria-label','Friend code');input.required=true;input.maxLength=12;
       form.append(input,el('button','Send friend request'));
@@ -99,16 +130,32 @@
         const actions=[];
         if(f.accepted){
           actions.push(button('Stats',()=>show('stats',f)));
-          if(inviting)actions.push(button('Invite',async()=>{await api('invite',{code:f.code,room});status.textContent='Invite sent to '+f.name+'.';}));
+          if(inviting){
+            const invite=button(f.sent?'Sent ✓':'Invite',async()=>{
+              await api('invite',{code:f.code,room});
+              await show('friends');
+              status.textContent='Invite sent to '+f.name+'.';
+            });
+            invite.className='send-invite';invite.disabled=!!f.sent;
+            actions.push(invite);
+          }
           actions.push(act('Remove','remove'));
         } else if(f.sender===me.code) actions.push(act('Cancel request','remove'));
         else actions.push(act('Accept','accept'),act('Decline','remove'));
         elements.push(line(f.name,...actions));
       }
     } else if(page==='invites'){
-      const invites=await api('invites');
-      elements.push(el('h3','Game invites'),button('Refresh',()=>show(page)));
-      if(!invites.length) elements.push(el('p','No invites. Refresh after a friend invites you.'));
+      const {requests,invites}=activity || await api('activity');
+      if(version!==revision)return;
+      badge(requests.length+invites.length);
+      elements.push(el('h3','Activity'),button('Refresh',()=>show(page)));
+      if(!requests.length && !invites.length) elements.push(el('p','No pending friend requests or game invites.'));
+      if(requests.length) elements.push(el('h3','Friend requests'));
+      for(const f of requests) {
+        const act=(label,path)=>button(label,async()=>{await api(path,{code:f.code});await show(page);});
+        elements.push(line(f.name,act('Accept','accept'),act('Decline','remove')));
+      }
+      if(invites.length) elements.push(el('h3','Game invites'));
       for(const invite of invites) elements.push(line(invite.name+' · '+invite.mode,button('Join',async()=>{await api('dismiss',{room:invite.room});location.search='?room='+encodeURIComponent(invite.room);}),button('Dismiss',async()=>{await api('dismiss',{room:invite.room});await show(page);})));
     } else {
       if(me.username) {
@@ -128,11 +175,12 @@
     if(version===revision) content.replaceChildren(...elements);
   }
   panel.onclose=()=>{revision++;content.replaceChildren();status.textContent='';};
+  $('activityBell').onclick=()=>run(()=>open(false,'invites'));
   $('openProfile').onclick=()=>run(()=>open(false));
   $('friendInvite').onclick=()=>run(()=>open(true));
   panel.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>run(()=>show(b.dataset.page)));
   function clearLogin(){
-    avatar();localStorage.removeItem('sudoku-profile-name');localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();
+    avatar();localStorage.removeItem('sudoku-profile-name');localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();connectActivity();
   }
   function authTab(signin){
     $('signup').hidden=signin;$('signin').hidden=!signin;$('legacyAccess').hidden=!signin;
@@ -146,7 +194,7 @@
       if(guestKey)localStorage.setItem('duel-player-'+room+profile.code,guestKey);
     }
     const {token,...identity}=profile;
-    me=identity;localStorage.setItem('sudoku-profile-code',me.code);localStorage.setItem('sudoku-login',token);
+    me=identity;localStorage.setItem('sudoku-profile-code',me.code);localStorage.setItem('sudoku-login',token);connectActivity();
     for(const id of ['signin','signup','recover']) $(id).reset();
     setMember();
     if(inviting && socket){socket.onclose=null;socket.close();connect();}

@@ -6,6 +6,8 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{1
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if(path==='/activity-stream' && request.headers.get('Upgrade')?.toLowerCase()==='websocket')
+      return directory(env).fetch(request);
     if (path.startsWith('/api/')) {
       if (request.method !== 'POST') return new Response('POST required',{status:405});
       return directory(env).fetch(request);

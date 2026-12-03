@@ -25,14 +25,37 @@ async function passwordHash(password,salt) {
 }
 export class PlayerDirectory {
   constructor(ctx,env) {
+    this.ctx=ctx;
     this.storage=ctx.storage;
     this.sql=ctx.storage.sql;
     this.env=env;
     for(const stmt of schema) this.sql.exec(stmt);
   }
   rows(query,...args) { return [...this.sql.exec(query,...args)]; }
+  async webSocketMessage(ws, message) {
+    if(typeof message!=='string' || !/^[a-f0-9]{64}$/.test(message) || ws.deserializeAttachment()) return ws.close(1008,'Invalid session');
+    const identity=await this.fetch(new Request('https://internal/identity',{
+      method:'POST',headers:{Authorization:'Bearer '+message},body:'{}'
+    }));
+    if(!identity.ok) return ws.close(1008,'Sign in again');
+    ws.serializeAttachment((await identity.json()).code);
+    ws.send('refresh');
+  }
+  webSocketClose(ws,code) { if(ws.readyState<2) ws.close(code===1006?1000:code); }
+  notify(...codes) {
+    for(const ws of this.ctx.getWebSockets?.() || []) {
+      if(ws.readyState===1 && codes.includes(ws.deserializeAttachment())) {
+        try { ws.send('refresh'); } catch { /* The browser disconnected. */ }
+      }
+    }
+  }
   async fetch(request) {
     const path=new URL(request.url).pathname;
+    if(path==='/activity-stream'){
+      const [client,server]=Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(server);
+      return new Response(null,{status:101,webSocket:client});
+    }
     const data=await request.json();
     if(path==='/record') {
       for(const r of data) this.sql.exec('INSERT OR IGNORE INTO results VALUES(?,?,?,?,?,?,?,?,?,?)',...r);
@@ -88,7 +111,7 @@ export class PlayerDirectory {
       this.sql.exec('DELETE FROM links WHERE a=? AND b=?',a,b);
       this.sql.exec('DELETE FROM invites WHERE (recipient=? AND sender=?) OR (recipient=? AND sender=?)',a,b,b,a);
     } else if(path==='/api/friends') {
-      return Response.json(this.rows('SELECT p.code,p.name,l.accepted,l.sender FROM links l JOIN profiles p ON p.code=CASE WHEN l.a=? THEN l.b ELSE l.a END WHERE l.a=? OR l.b=? ORDER BY p.name',id,id,id));
+      return Response.json(this.rows('SELECT p.code,p.name,l.accepted,l.sender,EXISTS(SELECT 1 FROM invites i WHERE i.recipient=p.code AND i.sender=? AND i.room=? AND i.expires>?) AS sent FROM links l JOIN profiles p ON p.code=CASE WHEN l.a=? THEN l.b ELSE l.a END WHERE l.a=? OR l.b=? ORDER BY p.name',id,String(data.room||''),Date.now(),id,id,id));
     } else if(path==='/api/invite') {
       if(!link?.accepted || !/^[A-HJ-NP-Z2-9]{8}$/.test(data.room)) return fail('Choose a friend and an open room.');
       const room=this.env.ROOMS.get(this.env.ROOMS.idFromName(data.room));
@@ -97,6 +120,10 @@ export class PlayerDirectory {
       // The room lookup yields, so check the friendship again before writing.
       if(!this.rows('SELECT 1 FROM links WHERE a=? AND b=? AND accepted=1',a,b).length) return fail('Friendship ended.');
       this.sql.exec('INSERT OR REPLACE INTO invites VALUES(?,?,?,?,?)',peer,data.room,id,await info.text(),Date.now()+3600000);
+    } else if(path==='/api/activity') {
+      const requests=this.rows('SELECT p.code,p.name FROM links l JOIN profiles p ON p.code=l.sender WHERE l.accepted=0 AND l.sender<>? AND (l.a=? OR l.b=?) ORDER BY p.name',id,id,id);
+      const invites=this.rows('SELECT i.room,i.mode,p.name,i.expires FROM invites i JOIN profiles p ON p.code=i.sender WHERE recipient=? AND expires>? ORDER BY expires DESC',id,Date.now());
+      return Response.json({requests,invites});
     } else if(path==='/api/invites') {
       this.sql.exec('DELETE FROM invites WHERE recipient=? AND expires<=?',id,Date.now());
       return Response.json(this.rows('SELECT i.room,i.mode,p.name FROM invites i JOIN profiles p ON i.sender=p.code WHERE recipient=? ORDER BY expires DESC',id));
@@ -111,6 +138,7 @@ export class PlayerDirectory {
       const history=owner===id?this.rows('SELECT ended,mode,level,outcome,tiles,mistakes,place FROM results WHERE player=? ORDER BY ended DESC,match LIMIT 20 OFFSET ?',id,offset):[];
       return Response.json({stats,best,history});
     } else return fail('Unknown action.');
+    this.notify(id,peer);
     return Response.json(true);
   }
 }
