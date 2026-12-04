@@ -200,6 +200,26 @@ body:has(#home:not([hidden])) main { padding:0; }
 #setupTitle { margin-bottom:1rem; }
 #race .tile.blue-digit:not(.given):not(.wrong) { color:#2454a8; }
 #race .tile.red-digit:not(.given):not(.wrong) { color:#a83247; }
+#rushScoreboard:not([hidden]) ~ .board-space .tile.wrong {
+  background:#fff0c9;
+  color:#674008;
+}
+#rushScoreboard:not([hidden]) ~ .board-space .tile.wrong::before {
+  content:"×";
+  position:absolute;
+  top:1px;
+  right:1px;
+  display:grid;
+  place-items:center;
+  width:1em;
+  height:1em;
+  border-radius:50%;
+  background:#795014;
+  color:white;
+  font:700 clamp(10px,.44em,15px)/1 system-ui,sans-serif;
+  pointer-events:none;
+}
+
 
 .setup-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
 .rules-link { flex:none; padding:6px 11px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--teal); font-size:.84rem; font-weight:650; }
