@@ -451,11 +451,12 @@ function connect() {
 function createRoom(solo = false, tournament = '', shared = false) {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const id = solo ? crypto.randomUUID() : Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
-  if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',tournament ? $('startLevel').value : $('difficulty').value);
+  if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',tournament ? setupChoice('startLevel') : setupChoice('difficulty'));
   location.search='?room='+id+(solo ? '&solo=1' : shared ? '&shared=1' : tournament ? '&tournament='+tournament : '');
 }
-for (const option of $('difficulty').options) $('startLevel').add(new Option(option.text, option.value));
-$('startLevel').value = 'Easy';
+function setupChoice(group) {
+  return document.querySelector('#challenge input[name="'+group+'"]:checked').value;
+}
 const cooldownRule = 'Every three mistakes trigger a cooldown. The first lasts 10 seconds, and later cooldowns last longer.';
 const modeRules = {
   solo: ['Solo Sudoku',
@@ -493,7 +494,7 @@ function showRules(mode) {
 }
 $('setupRules').onclick = () => {
   if ($('challengeTabs').hidden) return showRules('solo');
-  if (!$('tournamentOptions').hidden) return showRules($('format').value);
+  if (!$('tournamentOptions').hidden) return showRules(setupChoice('format'));
   showRules($('sharedTab').getAttribute('aria-pressed') === 'true' ? 'rush' : 'duel');
 };
 $('lobbyRules').onclick = () => showRules(state.tournament?.format ?? (state.shared ? 'rush' : 'duel'));
@@ -517,7 +518,7 @@ $('create').onclick = () => openSetup(false);
 $('sharedTab').onclick = () => challengeTab(false,true);
 $('duelTab').onclick = () => challengeTab(false);
 $('tournamentTab').onclick = $('format').onchange = () => challengeTab(true);
-$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : $('format').value, $('sharedTab').getAttribute('aria-pressed') === 'true');
+$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : setupChoice('format'), $('sharedTab').getAttribute('aria-pressed') === 'true');
 $('solo').onclick = () => openSetup(true);
 $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
