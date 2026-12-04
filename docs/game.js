@@ -399,7 +399,7 @@ function render(s) {
       $('wait').textContent = t.votes ? t.votes.length+' / '+t.qualified.length+' qualifiers ready for round '+(s.round+1) : 'Final standings';
       $('ready').hidden = !t.votes || !t.qualified.includes(s.seat);
       $('ready').disabled = !online || !!t.votes?.includes(s.seat);
-      $('ready').textContent = t.votes?.includes(s.seat) ? 'Ready ✓' : 'Ready for next round';
+      $('readyLabel').textContent = t.votes?.includes(s.seat) ? 'Ready ✓' : 'Ready for next round';
       return;
     }
     $('standings').classList.remove('results-list');
@@ -413,6 +413,13 @@ function render(s) {
       $('standings').replaceChildren(...sorted.map(p => {
         const li = document.createElement('li');
         li.textContent = p.name+(p.seat === s.seat ? ' (you)' : '')+' · '+(s.winner === p.seat ? 'Champion' : p.out ? 'Eliminated' : t.qualified.includes(p.seat) ? 'Qualified' : s.start ? p.filled+' filled' : 'Joined');
+        if (p.code && p.seat !== s.seat) {
+          const profileLink=document.createElement('button');
+          profileLink.className='roster-profile';
+          profileLink.textContent=p.name+' ›';
+          profileLink.onclick=()=>showLobbyProfile(p);
+          li.replaceChildren(profileLink,li.textContent.slice(p.name.length));
+        }
         return li;
       }));
       $('wait').textContent = !s.start ? t.players.length+' / 16 players joined' : s.winner !== null ? 'Tournament complete' : 'Round '+s.round+' · '+s.level;
@@ -421,18 +428,28 @@ function render(s) {
       $('invite').disabled = false;
       $('ready').hidden = !!s.start || s.seat !== 0;
       $('ready').disabled = !online || t.players.length < 2;
-      $('ready').textContent = 'Start tournament';
+      $('readyLabel').textContent = 'Start tournament';
       tick();
       return;
     }
   }
   if (!s.board) {
     screen('lobby');
+    const self = s.lobbyPlayers?.[s.seat], rival = s.lobbyPlayers?.[1-s.seat];
+    $('myName').textContent = self?.code ? self.name+' (you)' : 'You';
+    $('mySeat').parentElement.querySelector('.avatar').textContent = (self?.name || 'Y')[0].toUpperCase();
+    $('opponentName').textContent = rival?.name || (s.joined ? 'Guest' : 'Open seat');
+    const card = $('opponentCard');
+    card.querySelector('.avatar').textContent = rival ? rival.name[0].toUpperCase() : '…';
+    card.disabled = !rival?.code;
+    card.onclick = rival?.code ? () => showLobbyProfile(rival) : null;
+    card.title = rival?.code ? 'View '+rival.name+'’s profile' : '';
+    if (!s.shared) $('lobbyTitle').textContent = '1v1 Duel';
     seatStatus('mySeat',true,s.ready);
     seatStatus('otherSeat',s.joined,s.otherReady);
     $('wait').textContent = !s.joined ? 'Waiting for your opponent…' : s.ready ? 'Waiting for your opponent to get ready…' : 'Opponent joined. Ready when you are.';
     $('ready').disabled = s.ready || !s.joined;
-    $('ready').textContent = s.ready ? 'Ready ✓' : 'Ready to race';
+    $('readyLabel').textContent = s.ready ? 'Ready ✓' : 'Ready to race';
     $('invite').disabled = false;
     if (roomCodePattern.test(room)) {
       $('roomCode').textContent = room.slice(0,4)+'–'+room.slice(4);

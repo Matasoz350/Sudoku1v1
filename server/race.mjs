@@ -284,9 +284,9 @@ export function snapshot(game, seat, now) {
   const shift = resumed ? pause.resumeAt - pause.at : 0;
   const tournament = game.tournament && {
     ...game.tournament, out: !!me.out,
-    players: game.players.map((p,i) => ({ seat:i, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
+    players: game.players.map((p,i) => ({ seat:i, code:p.profile || null, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
   };
-  return { seat, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, deadline: game.shared.deadline ? game.shared.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  return { seat, lobbyPlayers: !game.start && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, deadline: game.shared.deadline ? game.shared.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,

@@ -28,13 +28,13 @@
 <div class="buttons"><button id="makeRoom">Create duel</button></div></div></section>
 <section id="soloLoading" hidden><div class="card"><h1>Solo Sudoku</h1><p role="status">Opening your puzzle…</p></div></section>
 <section id="lobby" hidden><div class="card lounge">
-<div class="lounge-head"><h1 id="lobbyTitle">Match room</h1><button id="lobbyRules" class="rules-link" aria-haspopup="dialog" disabled>Rules</button><span id="lobbyLevel" class="level"></span></div>
+<div class="lounge-head"><h1 id="lobbyTitle">Match room</h1><button id="lobbyRules" class="rules-link" aria-haspopup="dialog" disabled><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v15"/></svg>Rules</button><span id="lobbyLevel" class="level"></span></div>
 <ol id="standings" hidden></ol><div class="seats" aria-live="polite">
-  <div class="seat"><span class="avatar" aria-hidden="true">Y</span><strong>You</strong><span class="seat-state" id="mySeat">Connecting</span></div>
-  <div class="seat"><span class="avatar" aria-hidden="true">O</span><strong>Opponent</strong><span class="seat-state" id="otherSeat">Waiting to join</span></div>
+  <div class="seat"><span class="avatar" aria-hidden="true">Y</span><strong id="myName">You</strong><span class="seat-state" id="mySeat">Connecting</span></div>
+  <button type="button" class="seat" id="opponentCard" disabled><span class="avatar" aria-hidden="true">…</span><strong id="opponentName">Open seat</strong><span class="seat-state" id="otherSeat">Waiting to join</span></button>
 </div>
-<p id="wait" role="status"></p><div id="codePanel" hidden><small>Room code</small><strong id="roomCode"></strong><button id="copyCode">Copy code</button></div>
-<div class="buttons"><button id="practiceBoard" hidden>View board</button><button id="ready">Ready to race</button><button id="friendInvite" class="alt" hidden>Invite friends</button><button id="invite" class="alt">Copy invite link</button></div><p id="copied" role="status"></p></div></section>
+<p id="wait" role="status"></p><div id="codePanel" hidden><small>Room code</small><strong id="roomCode"></strong><button id="copyCode"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM15 4V2H3v14h2"/></svg>Copy code</button></div>
+<div class="buttons"><button id="practiceBoard" hidden>View board</button><button id="ready"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg><span id="readyLabel">Ready to race</span></button><button id="friendInvite" class="alt" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 20v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2m14-11h6m-3-3v6M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>Invite friends</button><button id="invite" class="alt"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 15 6-6m-2-2 2-2a4 4 0 0 1 6 6l-3 3m-7 3-2 2a4 4 0 0 1-6-6l3-3"/></svg>Copy invite link</button></div><p id="copied" role="status"></p></div></section>
 <section id="race" hidden>
 <p id="continueWait" role="status" hidden></p>
 <div id="rushScoreboard" hidden>
@@ -59,6 +59,7 @@
 </div>
 <div id="profileMember" hidden><nav aria-label="Profile sections"><button data-page="stats">Stats</button><button data-page="friends">Friends</button><button data-page="invites">Activity</button><button data-page="account">Account</button></nav><div id="profileContent"></div></div>
 <p role="status" id="profileStatus"></p></dialog>
+<dialog id="playerCard" aria-labelledby="playerCardName"><form method="dialog"><button aria-label="Close profile">×</button></form><h2 id="playerCardName"></h2><p id="playerCardInfo" role="status"></p><button id="playerCardAction" hidden></button></dialog>
 <dialog id="rulesPanel" aria-labelledby="rulesTitle"><h2 id="rulesTitle"></h2><ul id="rulesList"></ul><form method="dialog" class="buttons"><button autofocus>Got it</button></form></dialog>
 <dialog id="awayPanel" aria-labelledby="awayTitle"><h2 id="awayTitle">Board paused</h2><p>The tournament clock is still running.</p><div class="buttons"><button id="returnToTournament">Resume</button></div></dialog>
 <dialog id="pausePanel" aria-labelledby="pauseTitle"><h2 id="pauseTitle">Game paused</h2><p>Playing time <strong id="pauseClock"></strong></p>

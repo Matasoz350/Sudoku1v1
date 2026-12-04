@@ -191,6 +191,45 @@
     }
     if(version===revision) content.replaceChildren(...elements);
   }
+  let cardVersion=0;
+  window.showLobbyProfile=async player=>{
+    const card=$('playerCard'), info=$('playerCardInfo'), action=$('playerCardAction');
+    const version=++cardVersion;
+    $('playerCardName').textContent=player.name;
+    action.hidden=true;
+    info.textContent='';
+    if(!card.open)card.showModal();
+    try {
+      if(!key()){
+        info.textContent='Sign in to add this player as a friend.';
+        action.textContent='Open profile sign-in';
+        action.onclick=()=>{card.close();run(()=>open(true));};
+      } else {
+        const friends=await api('friends');
+        if(version!==cardVersion)return;
+        const link=friends.find(f=>f.code===player.code);
+        if(link?.accepted){
+          const {stats}=await api('stats',{code:player.code});
+          if(version===cardVersion) info.textContent='Friends · '+stats.games+' games played · '+stats.wins+' duel wins';
+          return;
+        }
+        if(link?.sender===localStorage.getItem('sudoku-profile-code')){
+          info.textContent='Friend request sent';
+          return;
+        }
+        const path=link?'accept':'request';
+        action.textContent=link?'Accept friend request':'Add friend';
+        action.onclick=async()=>{
+          action.disabled=true;
+          try { await api(path,{code:player.code}); if(version===cardVersion)await showLobbyProfile(player); }
+          catch(error){ if(version===cardVersion)info.textContent=error.message; }
+          finally {action.disabled=false;}
+        };
+      }
+      action.hidden=false;
+    } catch(error){if(version===cardVersion)info.textContent=error.message;}
+  };
+  $('playerCard').onclose=()=>{cardVersion++;};
   panel.onclose=()=>{revision++;content.replaceChildren();status.textContent='';};
   $('activityBell').onclick=()=>run(()=>open(false,'invites'));
   $('openProfile').onclick=()=>run(()=>open(false));
