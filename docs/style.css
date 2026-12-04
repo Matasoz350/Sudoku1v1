@@ -415,12 +415,12 @@ header #activityBadge { box-shadow:0 0 0 2px var(--forest); }
 .menu-actions #solo,.menu-actions #continueGame { background:var(--mint); border-color:#a2c6af; box-shadow:0 3px 0 #092e24; }
 .menu-actions #create { background:#286e57; border:1px solid #6b9b80; box-shadow:0 3px 0 #092e24; }
 #openCodeEntry { color:#ecf7ef; background:#234f43; border-color:#68907a; }
-.card,#profilePanel,#rulesPanel,#result,#leavePanel,#pausePanel,#awayPanel,#playerCard,#confirmSurrender { background-color:var(--mint); border-color:#9bbca7; }
+.card,#profilePanel,#rulesPanel,#result,#leavePanel,#pausePanel,#awayPanel,#playerCard,#confirmSurrender { background-color:#f6f3e9; border-color:#b8c5b7; }
 #challenge .card { border-top-color:#518a6e; }
 #challenge .setup-heading { border-bottom:1px solid #b0cbb8; margin-bottom:16px; }
 #challenge .rules-link { background:#d0e4d5; border-color:#a2c1ae; }
-.challenge-tabs button[aria-pressed=false],.setup-choices span { background:#ccdfcf; border-color:#a7c3af; }
-#lobby .seat,#codePanel,.pause-scores > div,#profileContent .profile-row { background:#cfe3d3; }
+.challenge-tabs button[aria-pressed=false],.setup-choices span { background:#e5ebe1; border-color:#b6c7b9; }
+#lobby .seat,#codePanel,.pause-scores > div,#profileContent .profile-row { background:#e9ebe0; }
 #lobby .seat[data-state=waiting] { background:transparent; }
 #lobby .seat[data-state=ready] { background:#b9ddc7; }
 #profilePanel nav,#profilePanel .auth-tabs { background:#c3dcca; }
@@ -434,3 +434,14 @@ header #activityBadge { box-shadow:0 0 0 2px var(--forest); }
 #race #surrender { color:#ffd3d6; border-color:#bc8d90; }
 #race #rushScoreboard { background:var(--mint); border-radius:14px; color:var(--ink); }
 body > main > #status,#penalty { color:#ffe2ae; }
+
+#lobby { max-width:540px; margin:auto; }
+#lobby .lounge { margin-top:5px; }
+body:has(#lobby:not([hidden])),body:has(#challenge:not([hidden])) {
+  background-color:#f0ede3;
+  background-image:linear-gradient(90deg,#526a4d08 1px,transparent 1px),linear-gradient(#526a4d08 1px,transparent 1px);
+}
+body:has(#lobby:not([hidden]),#challenge:not([hidden])) header { color:var(--ink); }
+body:has(#lobby:not([hidden]),#challenge:not([hidden])) #avatarLabel,
+.setup-back { color:var(--teal); }
+.setup-back:hover { background:#dae6d9; }

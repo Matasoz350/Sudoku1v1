@@ -306,6 +306,7 @@ function seatStatus(id, joined, ready) {
   label.parentElement.dataset.state = ready ? 'ready' : joined ? 'joined' : 'waiting';
 }
 function render(s) {
+  $('lobbyBack').href = s.tournament ? '?setup=tournament' : s.shared ? '?setup=shared' : '?setup=duel';
   if (continueRequested) {
     continueRequested = false;
     if (!document.hidden && s.board && s.winner === null) {
@@ -701,5 +702,9 @@ if (room) {
   if (location.hostname.endsWith('.github.io') && !window.SUDOKU_SERVER)
     status('Multiplayer setup is incomplete. Set the Worker URL in docs/config.js.');
   else connect();
+}
+if (!room && ['duel','shared','tournament'].includes(params.get('setup'))) {
+  openSetup(false);
+  challengeTab(params.get('setup') === 'tournament',params.get('setup') === 'shared');
 }
 setInterval(tick,100);

@@ -137,11 +137,11 @@
     } else if(page==='friends') {
       const friends=await api('friends',{room:inviting?room:null});
       elements.push(el('h3',inviting?'Invite friends to this room':'Friends'),line('Your friend code',el('b',me.code)),button('Copy friend code',async()=>{await navigator.clipboard.writeText(me.code);status.textContent='Friend code copied.';}));
-      const form=el('form'),input=el('input');input.placeholder='Friend code';input.setAttribute('aria-label','Friend code');input.required=true;input.maxLength=12;
+      const form=el('form'),input=el('input');input.placeholder='Friend code or username';input.setAttribute('aria-label',input.placeholder);input.required=true;input.maxLength=24;input.autocapitalize='none';input.spellcheck=false;
       form.append(input,el('button','Send friend request'));
-      form.onsubmit=e=>{e.preventDefault();run(async()=>{await api('request',{code:input.value});await show(page);});};
+      form.onsubmit=e=>{e.preventDefault();run(async()=>{await api('request',{identifier:input.value});await show(page);});};
       elements.push(form);
-      if(!friends.length) elements.push(el('p','Add a friend using their code.'));
+      if(!friends.length) elements.push(el('p','Enter a friend’s code or username to send a request.'));
       for(const f of friends) {
         const act=(label,path)=>button(label,async()=>{await api(path,{code:f.code});await show(page);});
         const actions=[];

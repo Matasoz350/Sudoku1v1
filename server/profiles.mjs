@@ -98,11 +98,20 @@ export class PlayerDirectory {
     if(!me) return Response.json({error:'Please sign in again.'},{status:401});
     if(path==='/api/logout'){this.sql.exec('DELETE FROM sessions WHERE token=?',credential);return Response.json(true);}
     if(path==='/identity' || path==='/api/me') return Response.json(me);
-    const id=me.code, peer=String(data.code || '').trim().toUpperCase();
+    const id=me.code;
+    let peer=String(data.code || '').trim().toUpperCase();
+    if(path==='/api/request' && typeof data.identifier==='string'){
+      const identifier=data.identifier.trim();
+      const matches=this.rows('SELECT code FROM profiles WHERE code=? UNION SELECT code FROM passwords WHERE username=?',identifier.toUpperCase(),identifier);
+      if(matches.length>1) return fail('This matches two players. Ask your friend for their code.');
+      if(!matches.length) return fail('No player found. Check the friend code or username.');
+      peer=matches[0].code;
+    }
     const [a,b]=[id,peer].sort();
     const link=this.rows('SELECT * FROM links WHERE a=? AND b=?',a,b)[0];
     if(path==='/api/request') {
-      if(id===peer || !this.rows('SELECT code FROM profiles WHERE code=?',peer).length) return fail('Check the friend code.');
+      if(id===peer) return fail('That is your own profile.');
+      if(!this.rows('SELECT code FROM profiles WHERE code=?',peer).length) return fail('Check the friend code.');
       this.sql.exec('INSERT OR IGNORE INTO links(a,b,sender) VALUES(?,?,?)',a,b,id);
     } else if(path==='/api/accept') {
       if(link?.sender!==peer) return fail('No incoming request.');
