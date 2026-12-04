@@ -108,13 +108,16 @@ function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
 }
 function status(message) { $('status').textContent = message; }
-function sharedTurn(t) {
-  const { turn, deadline } = state.shared;
-  return deadline && t >= deadline ? 1 - turn : turn;
+function rushClockAt(time) {
+  const { turn, deadline, turnMs } = state.shared;
+  if (!deadline || time < deadline) return { turn, deadline };
+  const elapsedTurns = Math.floor((time - deadline) / turnMs);
+  const firstTurn = turn === null ? 0 : 1 - turn;
+  return { turn: (firstTurn + elapsedTurns) % 2, deadline: deadline + (elapsedTurns + 1) * turnMs };
 }
 function playable(type = 'move') {
   if (state?.shared && type !== 'erase') {
-    const turn = sharedTurn(now());
+    const { turn } = rushClockAt(now());
     if (turn !== null && turn !== state.seat) return false;
   }
   return online && !state?.pause && state?.board && state.winner === null && now() >= state.until && !pending;
@@ -260,11 +263,11 @@ function tick() {
   $('errors').textContent = coolingDown ? formatTime(remaining) : state.solo ? state.mistakes : state.mistakes+' / 3';
   if (state.shared) {
     const time = frozen || t;
-    const turn = sharedTurn(time);
+    const { turn, deadline } = rushClockAt(time);
     const active = online && !state.pause && state.winner === null;
-    const tenths = Math.min(100, Math.ceil((state.shared.deadline-time)/100));
+    const tenths = Math.max(0, Math.ceil((deadline-time)/100));
     $('rushTimer').dataset.color = state.winner !== null || turn === null ? '' : turn === 0 ? 'blue' : 'red';
-    $('rushSeconds').textContent = state.winner !== null ? '—' : tenths > 0 ? (tenths/10).toFixed(1) : '∞';
+    $('rushSeconds').textContent = state.winner !== null ? '—' : (tenths/10).toFixed(1);
     $('rushTurn').textContent = state.winner !== null ? 'Finished' : turn === null ? 'Either player' : turn === state.seat ? 'Your turn' : 'Opponent’s turn';
     $('blueLight').classList.toggle('lit', active && turn !== 1);
     $('redLight').classList.toggle('lit', active && turn !== 0);
@@ -556,8 +559,8 @@ const modeRules = {
     'The first player to complete their board wins. Surrendering gives your opponent the win.'],
   rush: ['Tile Rush',
     'Share one board. The host claims blue tiles and the guest claims red tiles.',
-    'Either player can open. The first correct digit scores a tile and starts a 10-second turn. Each correct digit resets the timer. A mistake earns no tile or extra time.',
-    'When time runs out, the turn passes. The next player has unlimited time until their first correct digit.',
+    'Both players have 20 seconds to open. If neither plays, Blue takes the first turn. Each correct digit claims a tile and resets your clock to 20 seconds.',
+    'A wrong digit or an expired clock immediately gives your opponent a fresh 20 seconds. The board frame shows whose turn it is.',
     'When the board is full, the player with the most tiles wins. Equal scores are a draw.'],
   single: ['Tournament · Single race',
     'The host starts once 2–16 players have joined. Everyone gets the same puzzle at the chosen difficulty.',

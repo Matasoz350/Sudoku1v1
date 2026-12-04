@@ -431,6 +431,10 @@ header #activityBadge { box-shadow:0 0 0 2px var(--forest); }
 #race { color:#edf7ef; }
 .board-stats small,#continueWait { color:#c2ddce; }
 #race #grid { color:var(--ink); background:#f5f9f2; border-color:#92b8a2; }
+#race:has(#rushScoreboard:not([hidden])) #grid { border:4px solid var(--rush-frame, #858d90); }
+#race:has(#rushTimer[data-color=blue]) { --rush-frame:#2454a8; }
+#race:has(#rushTimer[data-color=red]) { --rush-frame:#a83247; }
+
 #race .tools button { color:#d5ecdd; }
 #race #pad button { background:#cde4d2; color:#123e32; }
 #race #surrender { color:#ffd3d6; border-color:#bc8d90; }
