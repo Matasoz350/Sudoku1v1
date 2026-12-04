@@ -76,6 +76,19 @@ $('openCodeEntry').onclick = () => {
   $('openCodeEntry').hidden = true;
   field.focus();
 };
+function awayKey() {
+  return joinedSlot+':away:'+location.search;
+}
+function pauseOnExit() {
+  if (!state?.board || state.winner !== null || $('race').hidden) return;
+  localStorage.setItem(awayKey(),String(state.round));
+  if (!state.tournament) send({type:'away'});
+}
+window.addEventListener('pagehide',pauseOnExit);
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) pauseOnExit();
+  else if (state && online) send({type:'sync'});
+});
 window.addEventListener('pagehide',closeCodeEntry);
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) closeCodeEntry();
@@ -292,6 +305,10 @@ function render(s) {
     location.replace('./');
     return;
   }
+  if (s.winner !== null || s.tournament?.out || s.tournament?.votes || s.tournament?.qualified.includes(s.seat)) {
+    localStorage.removeItem(awayKey());
+    if ($('awayPanel').open) $('awayPanel').close();
+  }
   const previous = state;
   if (pending && s.ack === pending && s.applied && s.round === previous?.round) {
     const incorrect = s.wrong[moveIndex] || (s.shared && s.mistakes > previous.mistakes);
@@ -407,6 +424,13 @@ function render(s) {
     const total = s.clues.filter(n => !n).length;
     $('mine').textContent = s.filled+' / '+total;
     $('theirs').textContent = (t ? Math.max(...t.players.filter(p=>!p.out).map(p=>p.filled)) : s.otherFilled)+' / '+total;
+    if (document.hidden && s.tournament && s.winner === null) localStorage.setItem(awayKey(),String(s.round));
+    const away = localStorage.getItem(awayKey()) === String(s.round);
+    if ((away || document.hidden) && s.winner === null && !s.tournament &&
+        (!s.pause || s.pause.ready.includes(s.seat))) send({type:'away'});
+    if (s.tournament && away && s.winner === null) {
+      if (!$('awayPanel').open) $('awayPanel').showModal();
+    } else if ($('awayPanel').open) $('awayPanel').close();
     if (s.pause) {
       if ($('confirmSurrender').open) $('confirmSurrender').close();
       $('pauseClock').textContent = formatTime(Math.floor((s.pause.at-s.start)/1000));
@@ -574,6 +598,7 @@ $('erase').onclick = () => edit('erase');
 $('pencil').onclick = pencilPressed;
 $('pauseGame').onclick = () => send({type:'pause'});
 $('resumeGame').onclick = () => {
+  localStorage.removeItem(awayKey());
   if (state?.pause) send({type:'resume',pauseAt:state.pause.at});
 };
 $('leaveGame').onclick = () => {
@@ -584,6 +609,11 @@ $('stay').onclick = () => $('leavePanel').close();
 $('confirmLeave').onclick = () => {
   if (state.solo) location.replace('./');
   else if (online) { leavingRoom = true; send({type:'leave'}); }
+};
+$('awayPanel').oncancel = event => event.preventDefault();
+$('returnToTournament').onclick = () => {
+  localStorage.removeItem(awayKey());
+  $('awayPanel').close();
 };
 $('pausePanel').oncancel = event => event.preventDefault();
 $('surrender').onclick = () => {
@@ -615,7 +645,7 @@ for (let d=1;d<=9;d++) {
   key.onclick=()=>move(d, true); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if ($('profilePanel').open || $('race').hidden || !state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
+  if ($('awayPanel').open || $('profilePanel').open || $('race').hidden || !state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;

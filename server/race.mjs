@@ -201,12 +201,17 @@ export function change(game, seat, action, now) {
     return true;
   }
   if (game.pause) {
+    if (action.type === 'away' && pause.ready.includes(seat)) {
+      pause.ready = pause.ready.filter(voter => voter !== seat);
+      pause.resumeAt = 0;
+      return true;
+    }
     if (action.type !== 'resume' || action.pauseAt !== pause.at || pause.ready.includes(seat)) return false;
     pause.ready.push(seat);
     if (pause.ready.length === game.players.length) pause.resumeAt = now + (game.solo ? 0 : 3000);
     return true;
   }
-  if (action.type === 'pause') {
+  if (action.type === 'pause' || action.type === 'away') {
     game.pause = { at: now, ready: [], resumeAt: 0 };
     return true;
   }

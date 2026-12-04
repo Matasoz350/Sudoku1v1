@@ -152,5 +152,26 @@ export class RaceRoom {
     }
     return view;
   }
-  webSocketClose(ws, code) { if (ws.readyState < 2) ws.close(code === 1006 ? 1000 : code); }
+  async webSocketClose(ws, code) {
+    if (ws.readyState < 2) ws.close(code === 1006 ? 1000 : code);
+    const player = ws.deserializeAttachment();
+    if (!player) return;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const connected = this.ctx.getWebSockets().filter(peer => peer !== ws && peer.readyState === 1);
+      const key = player.practice || 'race';
+      if (connected.some(peer => {
+        const other = peer.deserializeAttachment();
+        return other && (player.practice ? other.practice === key : other.seat === player.seat);
+      })) return;
+      const game = await this.ctx.storage.get(key);
+      if (!game || game.tournament) return;
+      const now = Date.now();
+      if (!change(game,player.practice ? 0 : player.seat,{type:'away'},now)) return;
+      await this.ctx.storage.put(key,game);
+      if (!player.practice) for (const peer of connected) {
+        const seat = peer.deserializeAttachment()?.seat;
+        if (seat !== undefined) peer.send(JSON.stringify(this.view(peer,game,seat,now)));
+      }
+    });
+  }
 }
