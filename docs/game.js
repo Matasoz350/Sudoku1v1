@@ -43,12 +43,18 @@ function resumeSlot() {
   return 'duel-unfinished:'+(localStorage.getItem('sudoku-profile-code') || 'guest');
 }
 let joinedSlot;
+let continueRequested = !!room && sessionStorage.getItem('duel-continue') === location.search;
+sessionStorage.removeItem('duel-continue');
+let continuedPauseAt;
 function refreshContinue() {
   $('continueGame').hidden = !localStorage.getItem(resumeSlot());
 }
 $('continueGame').onclick = () => {
   const saved = localStorage.getItem(resumeSlot());
-  if (saved) location.search = saved;
+  if (saved) {
+    sessionStorage.setItem('duel-continue',saved);
+    location.search = saved;
+  }
   else refreshContinue();
 };
 window.addEventListener('pageshow',refreshContinue);
@@ -80,6 +86,8 @@ function awayKey() {
   return joinedSlot+':away:'+location.search;
 }
 function pauseOnExit() {
+  continueRequested = false;
+  continuedPauseAt = undefined;
   if (!state?.board || state.winner !== null || $('race').hidden) return;
   localStorage.setItem(awayKey(),String(state.round));
   if (!state.tournament) send({type:'away'});
@@ -234,6 +242,7 @@ function tick() {
     const countdown = state.pause.resumeAt;
     const seconds = Math.max(0, Math.ceil((countdown-t)/1000));
     const message = !online ? 'Reconnecting…' : countdown ? (seconds ? 'Resuming in '+seconds+'…' : 'Resuming…') : '';
+    if (!$('continueWait').hidden) $('continueWait').textContent = message || 'Waiting for your opponent to resume…';
     if ($('resumeStatus').textContent !== message) $('resumeStatus').textContent = message;
     $('confirmLeave').disabled = $('leaveGame').disabled = !state.solo && !online;
     $('resumeGame').disabled = !online || state.pause.ready.includes(state.seat);
@@ -297,6 +306,18 @@ function seatStatus(id, joined, ready) {
   label.parentElement.dataset.state = ready ? 'ready' : joined ? 'joined' : 'waiting';
 }
 function render(s) {
+  if (continueRequested) {
+    continueRequested = false;
+    if (!document.hidden && s.board && s.winner === null) {
+      localStorage.removeItem(awayKey());
+      if (s.pause) {
+        continuedPauseAt = s.pause.at;
+        if (!s.pause.ready.includes(s.seat)) send({type:'resume',pauseAt:s.pause.at,round:s.round});
+      }
+    }
+  }
+  if (!s.pause || s.pause.at !== continuedPauseAt) continuedPauseAt = undefined;
+  $('continueWait').hidden = continuedPauseAt === undefined || s.solo;
   if (s.winner !== null || s.tournament?.out) forgetCurrentRoom();
   else if (!state || state.winner !== null || !state.start && s.start)
     localStorage.setItem(joinedSlot,location.search);
@@ -440,7 +461,7 @@ function render(s) {
       $('myVote').textContent = s.pause.ready.includes(s.seat) ? 'Ready' : 'Paused';
       $('theirVote').textContent = s.pause.ready.includes(1-s.seat) ? 'Ready' : 'Paused';
       $('resumeGame').textContent = s.solo ? 'Resume' : s.pause.ready.includes(s.seat) ? 'Ready ✓' : 'Ready to resume';
-      if (!$('pausePanel').open) $('pausePanel').showModal();
+      if (continuedPauseAt !== s.pause.at && !$('pausePanel').open) $('pausePanel').showModal();
     } else if ($('pausePanel').open) $('pausePanel').close();
     $('surrender').hidden = s.solo || s.winner !== null;
     paintBoard();
