@@ -198,6 +198,7 @@ body:has(#home:not([hidden])) {
 body:has(#home:not([hidden])) #modeTitle { display:none; }
 body:has(#home:not([hidden])) main { padding:0; }
 #setupTitle { margin-bottom:1rem; }
+#setupTitle:focus { outline:none; }
 #race .tile.blue-digit:not(.given):not(.wrong) { color:#2454a8; }
 #race .tile.red-digit:not(.given):not(.wrong) { color:#a83247; }
 #rushScoreboard:not([hidden]) ~ .board-space .tile.wrong {
