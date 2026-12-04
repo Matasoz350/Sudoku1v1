@@ -174,7 +174,10 @@ body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
   visibility: hidden;
 }
 
-.challenge-tabs { margin: 1.5rem 0; }
+.challenge-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:1.25rem 0; }
+.challenge-tabs button { display:grid; place-content:center; justify-items:center; gap:7px; padding:10px 2px; min-height:72px; border-radius:12px; font-size:clamp(.72rem,3.2vw,.92rem); }
+.challenge-tabs svg { width:26px; height:26px; color:var(--teal); }
+.challenge-tabs button[aria-pressed=true] svg { color:#ffdf91; }
 .challenge-tabs button[aria-pressed=false] { background:#e1eadb; color:var(--ink); }
 #challenge .buttons a { align-self:center; color:var(--teal); padding:8px; }
 #standings { padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:6px; }
