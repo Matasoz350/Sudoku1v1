@@ -349,3 +349,9 @@ header #avatarLabel { min-width:0; }
 .setup-choices span { display:grid; place-items:center; text-align:center; min-height:44px; height:100%; padding:6px; border:1px solid #c6d6c9; border-radius:10px; background:#edf2e9; color:#204e42; font-size:.94rem; font-weight:600; }
 .setup-choices input:checked + span { background:var(--teal); color:white; border-color:var(--teal); font-weight:750; }
 .setup-choices input:focus-visible + span { outline:2px solid var(--teal); outline-offset:2px; }
+
+@media (max-width:650px) and (orientation:portrait) {
+  #home:has(#continueGame:not([hidden])) .menu-art {
+    height:clamp(125px,calc(100svh - 431px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),495px);
+  }
+}

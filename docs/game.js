@@ -39,6 +39,24 @@ let moveIndex = -1, finishTimer = 0;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const now = () => Date.now() + offset;
+function resumeSlot() {
+  return 'duel-unfinished:'+(localStorage.getItem('sudoku-profile-code') || 'guest');
+}
+let joinedSlot;
+function refreshContinue() {
+  $('continueGame').hidden = !localStorage.getItem(resumeSlot());
+}
+$('continueGame').onclick = () => {
+  const saved = localStorage.getItem(resumeSlot());
+  if (saved) location.search = saved;
+  else refreshContinue();
+};
+window.addEventListener('pageshow',refreshContinue);
+window.addEventListener('storage',refreshContinue);
+function forgetCurrentRoom() {
+  if (localStorage.getItem(joinedSlot) === location.search) localStorage.removeItem(joinedSlot);
+  refreshContinue();
+}
 function screen(id) {
   if (id !== 'challenge' && id !== 'lobby' && $('rulesPanel').open) $('rulesPanel').close();
   for (const name of ['home','challenge','soloLoading','lobby','race']) $(name).hidden = id !== name;
@@ -266,6 +284,10 @@ function seatStatus(id, joined, ready) {
   label.parentElement.dataset.state = ready ? 'ready' : joined ? 'joined' : 'waiting';
 }
 function render(s) {
+  if (s.winner !== null || s.tournament?.out) forgetCurrentRoom();
+  else if (!state || state.winner !== null || !state.start && s.start)
+    localStorage.setItem(joinedSlot,location.search);
+  if (sessionStorage.getItem('duel-create') === room) sessionStorage.removeItem('duel-create');
   if (s.reason === 'left' && s.winner !== s.seat && leavingRoom) {
     location.replace('./');
     return;
@@ -425,6 +447,7 @@ function connect() {
   const base = new URL(window.SUDOKU_SERVER || location.origin);
   base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
   base.pathname='/room/'+room;
+  joinedSlot = resumeSlot();
   const slot = 'duel-player-'+room+(localStorage.getItem('sudoku-profile-code') || '');
   let key = localStorage.getItem(slot);
   if (!key) { key=crypto.randomUUID(); localStorage.setItem(slot,key); }
@@ -438,6 +461,7 @@ function connect() {
     online=false; pending=false; if ($('confirmSurrender').open) $('confirmSurrender').close(); $('ready').disabled=true;
     if (event.code === 1008) {
       if (event.reason === 'Code already in use') { createRoom(soloRequested, params.get('tournament'), params.has('shared')); return; }
+      if (['Room not found','Player not found','Board unavailable'].includes(event.reason)) forgetCurrentRoom();
       screen('home');
       history.replaceState(null,'',location.pathname);
       status(event.reason+'. Check the code or create a new room.');
@@ -553,7 +577,7 @@ $('resumeGame').onclick = () => {
   if (state?.pause) send({type:'resume',pauseAt:state.pause.at});
 };
 $('leaveGame').onclick = () => {
-  $('leaveHelp').textContent = state.solo ? 'Return to the home screen?' : 'Your opponent will win and you’ll return to the home screen.';
+  $('leaveHelp').textContent = state.solo ? 'Your puzzle is saved. Continue it from the home screen.' : 'Your opponent will win and you’ll return to the home screen.';
   $('leavePanel').showModal();
 };
 $('stay').onclick = () => $('leavePanel').close();

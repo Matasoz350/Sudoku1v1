@@ -24,6 +24,7 @@
     if(panel.open && me && section==='invites') await show('invites',null,0,data);
   }
   function connectActivity() {
+    refreshContinue();
     activityRevision++;
     clearTimeout(retry);clearTimeout(expiry);
     if(stream){stream.onclose=null;stream.close();stream=null;}
