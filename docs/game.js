@@ -43,6 +43,15 @@ function screen(id) {
   if (id !== 'challenge' && id !== 'lobby' && $('rulesPanel').open) $('rulesPanel').close();
   for (const name of ['home','challenge','soloLoading','lobby','race']) $(name).hidden = id !== name;
 }
+// Drop room-code focus before the browser caches the home screen.
+window.addEventListener('pagehide', () => {
+  if (document.activeElement === $('codeInput')) $('codeInput').blur();
+});
+window.addEventListener('pageshow', () => {
+  if ($('home').hidden) return;
+  if (document.activeElement === $('codeInput')) $('codeInput').blur();
+  window.scrollTo(0,0);
+});
 function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
 }
@@ -419,7 +428,8 @@ function connect() {
       screen('home');
       history.replaceState(null,'',location.pathname);
       status(event.reason+'. Check the code or create a new room.');
-      $('codeInput').focus(); return;
+      window.scrollTo(0,0);
+      return;
     }
     status('Connection lost. Reconnecting…');
     clearTimeout(retry); retry=setTimeout(connect,2000);
