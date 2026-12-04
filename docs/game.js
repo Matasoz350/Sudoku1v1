@@ -43,14 +43,27 @@ function screen(id) {
   if (id !== 'challenge' && id !== 'lobby' && $('rulesPanel').open) $('rulesPanel').close();
   for (const name of ['home','challenge','soloLoading','lobby','race']) $(name).hidden = id !== name;
 }
-// Drop room-code focus before the browser caches the home screen.
-window.addEventListener('pagehide', () => {
-  if (document.activeElement === $('codeInput')) $('codeInput').blur();
+function closeCodeEntry() {
+  $('codeInput')?.remove();
+  $('joinRoom').hidden = true;
+  $('openCodeEntry').hidden = false;
+  $('openCodeEntry').setAttribute('aria-expanded','false');
+}
+$('openCodeEntry').onclick = () => {
+  const field = $('codeTemplate').content.firstElementChild.cloneNode(true);
+  field.oninput = () => field.setCustomValidity('');
+  $('codeTemplate').after(field);
+  $('joinRoom').hidden = false;
+  $('openCodeEntry').setAttribute('aria-expanded','true');
+  $('openCodeEntry').hidden = true;
+  field.focus();
+};
+window.addEventListener('pagehide',closeCodeEntry);
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) closeCodeEntry();
 });
-window.addEventListener('pageshow', () => {
-  if ($('home').hidden) return;
-  if (document.activeElement === $('codeInput')) $('codeInput').blur();
-  window.scrollTo(0,0);
+window.addEventListener('pageshow',() => {
+  if (!$('home').hidden) window.scrollTo(0,0);
 });
 function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
@@ -523,7 +536,6 @@ $('joinRoom').onsubmit = event => {
   }
   location.search = '?room='+code;
 };
-$('codeInput').oninput = () => $('codeInput').setCustomValidity('');
 $('copyCode').onclick = async () => {
   try { await navigator.clipboard.writeText(room); $('copied').textContent = 'Room code copied.'; }
   catch { $('copied').textContent = 'Share the room code shown above.'; }

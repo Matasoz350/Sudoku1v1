@@ -334,3 +334,5 @@ header #avatarLabel { min-width:0; }
 .setup-back { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 8px; color:var(--teal); font-weight:650; text-decoration:none; border-radius:8px; }
 .setup-back:hover { background:#e1eadb; }
 #challenge .card { margin:6px auto 24px; }
+
+#openCodeEntry { display:block; width:100%; min-height:44px; margin-top:8px; border:1px solid #c1cdbf; border-radius:12px; background:#e9eee4; color:var(--teal); font-weight:650; }

@@ -10,7 +10,10 @@
   <div class="menu-actions">
     <button id="solo" class="mode-card"><span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg></span>Play solo</button>
     <button id="create" class="mode-card"><span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g fill="currentColor" stroke="none"><path d="M3 2.5 7 4l10.2 11.2-2 2L4 7Z"/><path d="M3 2.5 7 4l10.2 11.2-2 2L4 7Z" transform="translate(24 0) scale(-1 1)"/></g><path d="m13.8 18.6 4.8-4.8m-2.4 2.4 4.5 4.5M5.4 13.8l4.8 4.8m-2.4-2.4-4.5 4.5"/></svg></span>Challenge a friend</button>
-    <form id="joinRoom"><label for="codeInput">Join with a code</label><div><input id="codeInput" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><button>Join room</button></div></form>
+    <div class="room-entry">
+      <button id="openCodeEntry" type="button" aria-expanded="false" aria-controls="joinRoom">Join with a room code</button>
+      <form id="joinRoom" hidden><label for="codeInput">Join with a code</label><div><template id="codeTemplate"><input id="codeInput" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"></template><button>Join room</button></div></form>
+    </div>
   </div>
 </section>
 <section id="challenge" hidden><a class="setup-back" href="./"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</a><div class="card lounge"><div class="setup-heading"><h1 id="setupTitle" tabindex="-1">Challenge a friend</h1><button id="setupRules" class="rules-link" aria-haspopup="dialog">Rules</button></div>
