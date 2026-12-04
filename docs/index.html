@@ -13,11 +13,11 @@
     <form id="joinRoom"><label for="codeInput">Join with a code</label><div><input id="codeInput" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code"><button>Join room</button></div></form>
   </div>
 </section>
-<section id="challenge" hidden><div class="card lounge"><div class="setup-heading"><h1 id="setupTitle" tabindex="-1">Challenge a friend</h1><button id="setupRules" class="rules-link" aria-haspopup="dialog">Rules</button></div>
+<section id="challenge" hidden><a class="setup-back" href="./"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</a><div class="card lounge"><div class="setup-heading"><h1 id="setupTitle" tabindex="-1">Challenge a friend</h1><button id="setupRules" class="rules-link" aria-haspopup="dialog">Rules</button></div>
 <div id="challengeTabs" class="buttons challenge-tabs"><button id="duelTab" aria-pressed="true">1v1 duel</button><button id="sharedTab" aria-pressed="false">Tile Rush</button><button id="tournamentTab" aria-pressed="false">Tournament</button></div>
 <label id="levelField" class="difficulty">Puzzle difficulty<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Expert</option><option>Master</option><option>Extreme</option></select></label>
 <div id="tournamentOptions" hidden><label class="difficulty">Tournament format<select id="format"><option value="elimination">Elimination rounds</option><option value="single">Single race</option></select></label><label class="difficulty">Starting difficulty<select id="startLevel"></select></label></div>
-<div class="buttons"><button id="makeRoom">Create duel</button><a href="./">Back</a></div></div></section>
+<div class="buttons"><button id="makeRoom">Create duel</button></div></div></section>
 <section id="soloLoading" hidden><div class="card"><h1>Solo Sudoku</h1><p role="status">Opening your puzzle…</p></div></section>
 <section id="lobby" hidden><div class="card lounge">
 <div class="lounge-head"><h1 id="lobbyTitle">Match room</h1><button id="lobbyRules" class="rules-link" aria-haspopup="dialog" disabled>Rules</button><span id="lobbyLevel" class="level"></span></div>

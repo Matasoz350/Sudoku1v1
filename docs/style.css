@@ -315,19 +315,22 @@ header #avatarLabel { min-width:0; }
   .menu-actions .mode-card { min-height:48px; padding:6px 14px; }
 }
 
-/* Let the desktop menu use the available stage. */
+/* Desktop game table */
 @media (min-width:1000px) and (min-height:541px) {
-  body:has(#home:not([hidden])) > :is(header,main) { width:min(90%,1600px); }
-  body:has(#home:not([hidden])) header { height:clamp(72px,9svh,96px); }
-  #home.game-menu { --radius:32px; gap:clamp(32px,4vw,80px); grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); padding:2svh 0; min-height:calc(100svh - clamp(72px,9svh,96px)); }
-  .menu-art { height:min(82svh,880px); padding:clamp(22px,3svh,40px); }
-  .menu-art h1 { font-size:clamp(4rem,min(6vw,11svh),7rem); }
-  .menu-art #poster { width:min(83cqw,85cqh); }
-  .menu-actions { gap:clamp(14px,2svh,24px); }
-  .menu-actions :is(#create,#solo) { min-height:clamp(78px,11svh,122px); padding:16px clamp(18px,2vw,34px); gap:clamp(14px,1.5vw,26px); border-radius:20px; font-size:clamp(1.35rem,1.8vw,2.1rem); }
-  .menu-actions .mode-icon { width:clamp(44px,3.8vw,62px); height:auto; aspect-ratio:1; border-radius:15px; }
-  .menu-actions .mode-icon svg { width:56%; height:56%; }
-  #home #joinRoom { margin-top:1.5svh; }
-  #home #joinRoom label { font-size:clamp(1rem,1.2vw,1.35rem); }
-  #home #joinRoom :is(input,button) { min-height:clamp(52px,7svh,72px); font-size:clamp(1rem,1.2vw,1.35rem); }
+  body:has(#home:not([hidden])) {
+    background-color:#103e35;
+    background-image:linear-gradient(90deg,#aed7be0a 1px,transparent 1px),linear-gradient(#aed7be0a 1px,transparent 1px),radial-gradient(ellipse at 32% 48%,#286c56,#144c40 50%,#103a33);
+    background-size:64px 64px,64px 64px,cover;
+  }
+  body:has(#home:not([hidden])) > :is(header,main) { width:min(90%,1120px); }
+  body:has(#home:not([hidden])) header { border-bottom:1px solid #c9efda30; }
+  body:has(#home:not([hidden])) #avatarLabel { color:#e4efe2; }
+  #home.game-menu { min-height:calc(100svh - 68px); gap:clamp(36px,6vw,90px); padding:14px 0 32px; }
+  .menu-art { height:min(66svh,555px); background:transparent; box-shadow:none; padding:8px; }
+  .menu-art h1 { font-size:clamp(3.2rem,4.7vw,4.6rem); }
+  .menu-actions { background:#f6f4ec; border:1px solid #fff9; border-radius:22px; padding:clamp(20px,2.4vw,32px); box-shadow:0 12px 32px #05251e42; }
 }
+#challenge { max-width:640px; margin:auto; }
+.setup-back { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 8px; color:var(--teal); font-weight:650; text-decoration:none; border-radius:8px; }
+.setup-back:hover { background:#e1eadb; }
+#challenge .card { margin:6px auto 24px; }
