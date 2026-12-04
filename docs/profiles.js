@@ -56,6 +56,13 @@
     b.onclick=()=>run(async()=>{b.disabled=true;try {await fn();} finally {b.disabled=false;}});
     return b;
   }
+  function friendIcon(control,kind,label) {
+    control.className='friend-icon '+kind;
+    control.title=label;
+    control.setAttribute('aria-label',label);
+    control.textContent='';
+    return control;
+  }
   function line(label,...actions) {
     const row=el('div');row.className='profile-row';
     row.append(el('span',label),...actions);return row;
@@ -146,7 +153,7 @@
         const act=(label,path)=>button(label,async()=>{await api(path,{code:f.code});await show(page);});
         const actions=[];
         if(f.accepted){
-          actions.push(button('Stats',()=>show('stats',f)));
+          actions.push(friendIcon(button('Stats',()=>show('stats',f)),'friend-stats','View stats for '+f.name));
           if(inviting){
             const invite=button(f.sent?'Sent ✓':'Invite',async()=>{
               await api('invite',{code:f.code,room});
@@ -156,10 +163,12 @@
             invite.className='send-invite';invite.disabled=!!f.sent;
             actions.push(invite);
           }
-          actions.push(act('Remove','remove'));
+          actions.push(friendIcon(act('Remove','remove'),'friend-remove','Remove '+f.name+' from friends'));
         } else if(f.sender===me.code) actions.push(act('Cancel request','remove'));
         else actions.push(act('Accept','accept'),act('Decline','remove'));
-        elements.push(line(f.name,...actions));
+        const row=line(f.name,...actions);
+        if(f.accepted) row.classList.add('friend-row');
+        elements.push(row);
       }
     } else if(page==='invites'){
       const {requests,invites}=activity || await api('activity');

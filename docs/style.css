@@ -344,11 +344,12 @@ header #avatarLabel { min-width:0; }
 @media (min-width:1000px) and (min-height:541px) {
   body:has(#home:not([hidden])) > :is(header,main) { width:min(90%,1120px); }
   body:has(#home:not([hidden])) header { border-bottom:1px solid #c9efda30; }
-  body:has(#home:not([hidden])) #avatarLabel { color:#e4efe2; }
+  .menu-art h1 { color:var(--ink); }
+  .menu-art em { color:var(--teal); }
   #home.game-menu { min-height:calc(100svh - 68px); gap:clamp(36px,6vw,90px); padding:14px 0 32px; }
   .menu-art { height:min(66svh,555px); background:transparent; box-shadow:none; padding:8px; }
   .menu-art h1 { font-size:clamp(3.2rem,4.7vw,4.6rem); }
-  .menu-actions { background:#183f35; border:1px solid #709381; border-radius:22px; padding:clamp(20px,2.4vw,32px); box-shadow:0 12px 32px #05251e42; }
+  .menu-actions { background:#f6f3e9; border:1px solid #b8c5b7; border-radius:22px; padding:clamp(20px,2.4vw,32px); box-shadow:0 12px 32px #05251e42; }
 }
 #challenge { max-width:640px; margin:auto; }
 .setup-back { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 8px; color:var(--teal); font-weight:650; text-decoration:none; border-radius:8px; }
@@ -438,11 +439,30 @@ body > main > #status,#penalty { color:#ffe2ae; }
 
 #lobby { max-width:540px; margin:auto; }
 #lobby .lounge { margin-top:5px; }
-body:has(#lobby:not([hidden])),body:has(#challenge:not([hidden])) {
-  background-color:#f0ede3;
-  background-image:linear-gradient(90deg,#526a4d08 1px,transparent 1px),linear-gradient(#526a4d08 1px,transparent 1px);
+body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) {
+  background-color:#e1e6d9;
+  background-image:linear-gradient(90deg,#526a4d08 1px,transparent 1px),linear-gradient(#526a4d08 1px,transparent 1px),linear-gradient(145deg,#edebdf,#d2dece);
+  background-size:56px 56px,56px 56px,cover;
 }
 body:has(#lobby:not([hidden]),#challenge:not([hidden])) header { color:var(--ink); }
-body:has(#lobby:not([hidden]),#challenge:not([hidden])) #avatarLabel,
+body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #avatarLabel,
+#home #joinRoom label,
 .setup-back { color:var(--teal); }
 .setup-back:hover { background:#dae6d9; }
+
+#profileContent .friend-row { flex-wrap:nowrap; gap:4px; padding:6px 8px 6px 12px; }
+#profilePanel .friend-icon { display:grid; place-items:center; flex:0 0 40px; height:44px; padding:0; background:transparent; }
+.friend-icon::before { content:""; width:30px; height:30px; border-radius:7px; grid-area:1/1; }
+.friend-remove::before { background:#aa3648; }
+.friend-stats::before { background:#d4e5d8; }
+.friend-icon::after { content:""; width:16px; height:16px; grid-area:1/1; }
+.friend-remove::after {
+  background:linear-gradient(45deg,transparent 44%,white 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,white 44% 56%,transparent 56%);
+  width:12px; height:12px;
+}
+.friend-stats::after {
+  background:linear-gradient(var(--teal),var(--teal)) left bottom/4px 7px,
+             linear-gradient(var(--teal),var(--teal)) center bottom/4px 11px,
+             linear-gradient(var(--teal),var(--teal)) right bottom/4px 16px;
+  background-repeat:no-repeat;
+}
