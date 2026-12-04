@@ -201,11 +201,11 @@ body:has(#home:not([hidden])) main { padding:0; }
 #setupTitle:focus { outline:none; }
 #race .tile.blue-digit:not(.given):not(.wrong) { color:#2454a8; }
 #race .tile.red-digit:not(.given):not(.wrong) { color:#a83247; }
-#rushScoreboard:not([hidden]) ~ .board-space .tile.wrong {
+#race #grid .tile.wrong {
   background:#ffe5e8;
   color:#91253d;
 }
-#rushScoreboard:not([hidden]) ~ .board-space .tile.wrong::before {
+#race #grid .tile.wrong::before {
   content:"";
   position:absolute;
   top:1px;
@@ -244,6 +244,7 @@ body:has(#home:not([hidden])) main { padding:0; }
 #rushTimer { height:76px; gap:2px; border-radius:16px; background:#155f5110; color:var(--teal); }
 #rushTimer[data-color=blue] { color:#2454a8; background:#2454a815; }
 #rushTimer[data-color=red] { color:#a83247; background:#a8324715; }
+#rushTurn { white-space:pre-line; text-align:center; line-height:1.12; }
 #rushSeconds { font-size:clamp(2rem,7vw,2.65rem); line-height:1; }
 #race:has(#rushScoreboard:not([hidden])) { position:relative; }
 #rushScoreboard:not([hidden]) ~ .board-top { position:absolute; right:0; top:88px; }

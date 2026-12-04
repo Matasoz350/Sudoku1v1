@@ -295,7 +295,7 @@ export function snapshot(game, seat, now) {
     ...game.tournament, out: !!me.out,
     players: game.players.map((p,i) => ({ seat:i, code:p.profile || null, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
   };
-  return { seat, lobbyPlayers: !game.start && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, ...clock, turnMs: rushTurnMs, deadline: clock ? clock.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  return { seat, lobbyPlayers: !game.start && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, ...clock, opponentMistakes: other?.mistakes ?? 0, turnMs: rushTurnMs, deadline: clock ? clock.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,

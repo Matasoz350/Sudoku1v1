@@ -62,6 +62,10 @@ const boardAudio = (() => {
       case 'correct':
         correctTone(t, 1);
         break;
+      case 'opponentMiss':
+        tone(465, 465, 0.075, 0.16, t);
+        tone(698, 698, 0.12, 0.17, t + 0.085);
+        break;
       case 'incorrect':
         tone(212, 203, 0.095, 0.26, t);
         tone(635, 611, 0.084, 0.16, t);

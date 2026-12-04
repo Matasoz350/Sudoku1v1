@@ -108,6 +108,21 @@ function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
 }
 function status(message) { $('status').textContent = message; }
+let lastRushClock, rushNotice;
+function updateRushTurn(turn, deadline, time, active) {
+  const turnLabel = state.winner !== null ? 'Finished' : turn === null ? 'Either player' : turn === state.seat ? 'Your turn' : 'Opponent’s turn';
+  if (!active) {
+    lastRushClock = rushNotice = null;
+  } else {
+    if (lastRushClock && lastRushClock.turn !== turn && time >= lastRushClock.deadline) {
+      rushNotice = { reason: 'Time’s up', turn, until: lastRushClock.deadline + 2000 };
+    }
+    lastRushClock = { turn, deadline };
+  }
+  if (rushNotice && (time >= rushNotice.until || turn !== rushNotice.turn)) rushNotice = null;
+  const label = rushNotice ? rushNotice.reason + '\n' + turnLabel : turnLabel;
+  if ($('rushTurn').textContent !== label) $('rushTurn').textContent = label;
+}
 function rushClockAt(time) {
   const { turn, deadline, turnMs } = state.shared;
   if (!deadline || time < deadline) return { turn, deadline };
@@ -268,7 +283,7 @@ function tick() {
     const tenths = Math.max(0, Math.ceil((deadline-time)/100));
     $('rushTimer').dataset.color = state.winner !== null || turn === null ? '' : turn === 0 ? 'blue' : 'red';
     $('rushSeconds').textContent = state.winner !== null ? '—' : (tenths/10).toFixed(1);
-    $('rushTurn').textContent = state.winner !== null ? 'Finished' : turn === null ? 'Either player' : turn === state.seat ? 'Your turn' : 'Opponent’s turn';
+    updateRushTurn(turn, deadline, time, active);
     $('blueLight').classList.toggle('lit', active && turn !== 1);
     $('redLight').classList.toggle('lit', active && turn !== 0);
     $('errors').textContent = state.mistakes;
@@ -335,6 +350,22 @@ function render(s) {
     if ($('awayPanel').open) $('awayPanel').close();
   }
   const previous = state;
+  if (s.shared && previous?.shared && previous.round === s.round && previous.board && !s.pause && s.winner === null) {
+    const opponentMiss = s.shared.opponentMistakes > previous.shared.opponentMistakes;
+    const noticeEnd = s.shared.deadline - s.shared.turnMs + 2000;
+    if ((opponentMiss || s.mistakes > previous.mistakes) && s.serverTime < noticeEnd) {
+      lastRushClock = null;
+      rushNotice = { reason: opponentMiss ? '✕ Opponent missed' : '✕ You missed', turn: s.shared.turn, until: noticeEnd };
+      if (opponentMiss && !document.hidden) {
+        boardAudio.play('opponentMiss');
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          $('grid').animate([{ boxShadow:'0 0 0 0 var(--rush-frame)' }, { boxShadow:'0 0 0 4px var(--rush-frame)', offset:0.4 }, { boxShadow:'0 0 0 0 var(--rush-frame)' }], 480);
+        }
+      }
+    }
+  } else {
+    lastRushClock = rushNotice = null;
+  }
   if (pending && s.ack === pending && s.applied && s.round === previous?.round) {
     const incorrect = s.wrong[moveIndex] || (s.shared && s.mistakes > previous.mistakes);
     if (editType === 'move' && (incorrect || !keypadTap)) boardAudio.play(incorrect ? 'incorrect' : 'correct');
