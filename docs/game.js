@@ -281,7 +281,19 @@ function tick() {
     const { turn, deadline } = rushClockAt(time);
     const active = online && !state.pause && state.winner === null;
     const tenths = Math.max(0, Math.ceil((deadline-time)/100));
-    $('rushTimer').dataset.color = state.winner !== null || turn === null ? '' : turn === 0 ? 'blue' : 'red';
+    const timer = $('rushTimer');
+    const color = state.winner !== null || turn === null ? '' : turn === 0 ? 'blue' : 'red';
+    if ((timer.dataset.color ?? '') !== color) {
+      timer.dataset.color = color;
+      if (!document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const shadowColor = getComputedStyle($('grid')).borderTopColor;
+        $('grid').animate([
+          { boxShadow: '0 0 0 0 ' + shadowColor },
+          { boxShadow: '0 0 0 4px ' + shadowColor, offset: 0.4 },
+          { boxShadow: '0 0 0 0 ' + shadowColor }
+        ], 480);
+      }
+    }
     $('rushSeconds').textContent = state.winner !== null ? '—' : (tenths/10).toFixed(1);
     updateRushTurn(turn, deadline, time, active);
     $('blueLight').classList.toggle('lit', active && turn !== 1);
@@ -355,13 +367,8 @@ function render(s) {
     const noticeEnd = s.shared.deadline - s.shared.turnMs + 2000;
     if ((opponentMiss || s.mistakes > previous.mistakes) && s.serverTime < noticeEnd) {
       lastRushClock = null;
-      rushNotice = { reason: opponentMiss ? '✕ Opponent missed' : '✕ You missed', turn: s.shared.turn, until: noticeEnd };
-      if (opponentMiss && !document.hidden) {
-        boardAudio.play('opponentMiss');
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          $('grid').animate([{ boxShadow:'0 0 0 0 var(--rush-frame)' }, { boxShadow:'0 0 0 4px var(--rush-frame)', offset:0.4 }, { boxShadow:'0 0 0 0 var(--rush-frame)' }], 480);
-        }
-      }
+      rushNotice = opponentMiss ? null : { reason: '✕ You missed', turn: s.shared.turn, until: noticeEnd };
+      if (opponentMiss && !document.hidden) boardAudio.play('opponentMiss');
     }
   } else {
     lastRushClock = rushNotice = null;
