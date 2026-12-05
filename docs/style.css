@@ -520,10 +520,19 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 .lesson-grid span:nth-child(3n){border-right-color:#365b4b;}
 .lesson-grid span:nth-child(n+19):nth-child(-n+27),.lesson-grid span:nth-child(n+46):nth-child(-n+54){border-bottom-color:#365b4b;}
 /* Draw each band as a single shape, including at the row and column intersection. */
-.lesson-band { position:absolute; pointer-events:none; z-index:1; border:2px solid var(--band-color); border-radius:5px; box-shadow:0 1px 3px #18312a24; }
+.lesson-band { opacity:0; position:absolute; pointer-events:none; z-index:1; border:2px solid var(--band-color); border-radius:5px; box-shadow:0 1px 3px #18312a24; }
 .band-row { --band-color:#d59000; top:calc(var(--guide-row)*100%/9); left:0; width:100%; height:calc(100%/9); }
 .band-column { --band-color:#ce377b; top:0; left:calc(var(--guide-column)*100%/9); width:calc(100%/9); height:100%; }
 .band-box { --band-color:#09915a; bottom:0; left:0; width:calc(100%/3); height:calc(100%/3); }
+.lesson-band.revealed { opacity:1; }
+@media(prefers-reduced-motion:no-preference) {
+  .lesson-band { clip-path:var(--folded); transition:opacity .24s ease,clip-path .3s ease-in; }
+  .band-row { --folded:inset(0 100% 0 0 round 5px); }
+  .band-column { --folded:inset(0 0 100% 0 round 5px); }
+  .band-box { --folded:inset(50% 50% 50% 50% round 5px); }
+  .lesson-band.revealed { clip-path:inset(0 0 0 0 round 5px); transition:opacity .35s ease,clip-path .68s cubic-bezier(.25,.65,.25,1); }
+  .lesson-input b,.lesson-input .lesson-pencil { transition:background-color .22s,color .22s; }
+}
 .lesson-band::before { content:""; position:absolute; inset:0; background:var(--band-color); opacity:.12; }
 .guide-target,.lesson-input .guide-tap { background:#155f51;color:white; }.lesson-grid .guide-note { place-items:start; padding:3px; font-size:.65rem; }
 .lesson-input { margin-top:8px; }.lesson-input>div,.lesson footer { display:flex; gap:4px; }.lesson-input b,.lesson-input span { padding:5px; background:#e2e8db; border-radius:5px; text-align:center; }.lesson-input b { flex:1; }.lesson-input .lesson-pencil { display:inline-flex; align-items:center; gap:5px; margin-bottom:7px; padding:5px 8px; color:#205446; font-size:.8rem; font-weight:650; }

@@ -52,9 +52,9 @@ function startLesson(container, finish) {
     next.textContent=step===2?'Done':'Next';
     next.onclick=()=>{if(step===2)finish();else{step++;render();}};
     function draw(phase) {
-      bands[0].hidden=step!==0 && phase<1;
-      bands[1].hidden=phase<1;
-      bands[2].hidden=step!==0 || phase<2;
+      bands[0].classList.toggle('revealed',step===0 ? phase>=0 : phase>=1);
+      bands[1].classList.toggle('revealed',phase>=1);
+      bands[2].classList.toggle('revealed',step===0 && phase>=2);
       if(step!==0) {
         const cell=cells[target];cell.classList.toggle('guide-target',phase>=1);
         cell.classList.toggle('guide-note',step===2);
@@ -66,8 +66,18 @@ function startLesson(container, finish) {
     }
     const last=step===2?5:2;
     if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(last);return;}
-    function play(phase){draw(phase);lessonTimer=setTimeout(()=>play((phase+1)%(last+1)),phase===last?2500:850);}
-    play(0);
+    function play(phase) {
+      draw(phase);
+      if (phase===last) {
+        lessonTimer=setTimeout(()=>{
+          bands.forEach(band=>band.classList.remove('revealed'));
+          lessonTimer=setTimeout(()=>play(0),320);
+        },2500);
+      } else {
+        lessonTimer=setTimeout(()=>play(phase+1),900);
+      }
+    }
+    lessonTimer=setTimeout(()=>play(0),80);
   }
   render();
 }
