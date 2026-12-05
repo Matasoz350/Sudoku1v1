@@ -515,12 +515,21 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 .lesson { max-width:425px; margin:auto; }
 .lesson small { color:#526b5c; font-weight:650; }
 #profileContent .lesson h3 { margin:5px 0 14px; font-size:1.5rem; }
-.lesson-grid { display:grid; grid-template-columns:repeat(9,1fr); border:2px solid #264a40; border-radius:6px; overflow:hidden; background:#fffdf7; }
+.lesson-grid { position:relative; isolation:isolate; display:grid; grid-template-columns:repeat(9,1fr); border:2px solid #264a40; border-radius:6px; overflow:hidden; background:#fffdf7; }
 .lesson-grid span { aspect-ratio:1; display:grid; place-items:center; border-right:1px solid #cad3c7; border-bottom:1px solid #cad3c7; font-size:clamp(.9rem,4vw,1.35rem); transition:background .22s; }
 .lesson-grid span:nth-child(3n){border-right-color:#365b4b;}
 .lesson-grid span:nth-child(n+19):nth-child(-n+27),.lesson-grid span:nth-child(n+46):nth-child(-n+54){border-bottom-color:#365b4b;}
-.guide-row { background:#f4d899; }.guide-col { background:#c9dcea; }.guide-box,.guide-peer { background:#dcebdd; }.guide-target,.lesson-input .guide-tap { background:#155f51;color:white; }.lesson-grid .guide-note { place-items:start; padding:3px; font-size:.65rem; }
-.lesson-input { margin-top:8px; }.lesson-input>div,.lesson footer { display:flex; gap:4px; }.lesson-input b,.lesson-input span { padding:5px; background:#e2e8db; border-radius:5px; text-align:center; }.lesson-input b { flex:1; }.lesson-input span { display:inline-block; margin-bottom:5px; }
+/* Draw each band as a single shape, including at the row and column intersection. */
+.lesson-band { position:absolute; pointer-events:none; z-index:1; border:2px solid var(--band-color); border-radius:5px; box-shadow:0 1px 3px #18312a24; }
+.band-row { --band-color:#d59000; top:calc(var(--guide-row)*100%/9); left:0; width:100%; height:calc(100%/9); }
+.band-column { --band-color:#ce377b; top:0; left:calc(var(--guide-column)*100%/9); width:calc(100%/9); height:100%; }
+.band-box { --band-color:#09915a; bottom:0; left:0; width:calc(100%/3); height:calc(100%/3); }
+.lesson-band::before { content:""; position:absolute; inset:0; background:var(--band-color); opacity:.12; }
+.guide-target,.lesson-input .guide-tap { background:#155f51;color:white; }.lesson-grid .guide-note { place-items:start; padding:3px; font-size:.65rem; }
+.lesson-input { margin-top:8px; }.lesson-input>div,.lesson footer { display:flex; gap:4px; }.lesson-input b,.lesson-input span { padding:5px; background:#e2e8db; border-radius:5px; text-align:center; }.lesson-input b { flex:1; }.lesson-input .lesson-pencil { display:inline-flex; align-items:center; gap:5px; margin-bottom:7px; padding:5px 8px; color:#205446; font-size:.8rem; font-weight:650; }
+.lesson-pencil svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.lesson-input .lesson-pencil.guide-tap { color:white; background:#155f51; }
+.lesson-pencil small { color:inherit; font-size:.7rem; }
 .lesson footer { justify-content:space-between; }.lesson p { line-height:1.45; }.lesson footer button:last-child { background:var(--teal)!important;color:white!important; }
 @media(prefers-reduced-motion:reduce){.lesson-grid span{transition:none;}}
 @media(prefers-reduced-motion:no-preference) {

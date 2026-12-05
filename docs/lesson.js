@@ -12,7 +12,7 @@ function startLesson(container, finish) {
   let step = 0;
   function render() {
     stopLesson();
-    container.innerHTML = '<section class="lesson"><small></small><h3></h3><div class="lesson-grid" aria-hidden="true"></div><div class="lesson-input" aria-hidden="true"><span>Pencil</span><div></div></div><p></p><footer><button type="button">Previous</button><button type="button">Replay</button><button type="button">Next</button></footer></section>';
+    container.innerHTML = '<section class="lesson"><small></small><h3></h3><div class="lesson-grid" aria-hidden="true"></div><div class="lesson-input" aria-hidden="true"><span class="lesson-pencil">Pencil <small>Off</small></span><div></div></div><p></p><footer><button type="button">Previous</button><button type="button">Replay</button><button type="button">Next</button></footer></section>';
     const root = container.firstElementChild;
     root.querySelector('small').textContent = 'Lesson '+(step+1)+' of 3';
     const title = root.querySelector('h3');
@@ -23,6 +23,7 @@ function startLesson(container, finish) {
     const grid = root.querySelector('.lesson-grid');
     const input = root.querySelector('.lesson-input');
     const pencil = input.firstElementChild;
+    pencil.prepend(document.querySelector('#pencil svg').cloneNode(true));
     input.hidden = step===0;
     pencil.hidden = step!==2;
     const digits = Array.from({length:9},(_,i)=>{
@@ -36,6 +37,14 @@ function startLesson(container, finish) {
       if(step===0 || (step===1 && row===4 && i!==target) || (i!==target && (row+col*2)%5===0)) cell.textContent=digit;
       grid.append(cell);return cell;
     });
+    const bands = ['row','column','box'].map(kind=>{
+      const band=document.createElement('i');
+      band.className='lesson-band band-'+kind;
+      grid.append(band);
+      return band;
+    });
+    grid.style.setProperty('--guide-row',step===0?2:4);
+    grid.style.setProperty('--guide-column',step===0?6:target%9);
     const [prev,replay,next]=root.querySelectorAll('footer button');
     prev.disabled=step===0;
     prev.onclick=()=>{step--;render();};
@@ -43,17 +52,14 @@ function startLesson(container, finish) {
     next.textContent=step===2?'Done':'Next';
     next.onclick=()=>{if(step===2)finish();else{step++;render();}};
     function draw(phase) {
-      cells.forEach((cell,i)=>{
-        const row=Math.floor(i/9),col=i%9;
-        cell.classList.toggle('guide-row',step===0 && row===2);
-        cell.classList.toggle('guide-col',step===0 && phase>=1 && col===6);
-        cell.classList.toggle('guide-box',step===0 && phase>=2 && row>=6 && col<3);
-        cell.classList.toggle('guide-peer',step!==0 && phase>=1 && (row===4 || col===target%9));
-      });
+      bands[0].hidden=step!==0 && phase<1;
+      bands[1].hidden=phase<1;
+      bands[2].hidden=step!==0 || phase<2;
       if(step!==0) {
         const cell=cells[target];cell.classList.toggle('guide-target',phase>=1);
         cell.classList.toggle('guide-note',step===2);
         cell.textContent=step===1?(phase>=2?'9':''):['','','','1','1 4','4'][phase];
+        pencil.querySelector('small').textContent=phase>=2?'On':'Off';
         pencil.classList.toggle('guide-tap',step===2 && phase>=2);
         digits.forEach((key,i)=>key.classList.toggle('guide-tap',step===1?phase===2 && i===8:((phase===3 || phase===5)&&i===0)||(phase===4 && i===3)));
       }
