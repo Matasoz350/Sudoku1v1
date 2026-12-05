@@ -74,7 +74,7 @@ function startLesson(container, finish) {
           lessonTimer=setTimeout(()=>play(0),320);
         },2500);
       } else {
-        lessonTimer=setTimeout(()=>play(phase+1),900);
+        lessonTimer=setTimeout(()=>play(phase+1),step===0?320:900);
       }
     }
     lessonTimer=setTimeout(()=>play(0),80);

@@ -526,11 +526,11 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 .band-box { --band-color:#09915a; bottom:0; left:0; width:calc(100%/3); height:calc(100%/3); }
 .lesson-band.revealed { opacity:1; }
 @media(prefers-reduced-motion:no-preference) {
-  .lesson-band { clip-path:var(--folded); transition:opacity .24s ease,clip-path .3s ease-in; }
-  .band-row { --folded:inset(0 100% 0 0 round 5px); }
-  .band-column { --folded:inset(0 0 100% 0 round 5px); }
-  .band-box { --folded:inset(50% 50% 50% 50% round 5px); }
-  .lesson-band.revealed { clip-path:inset(0 0 0 0 round 5px); transition:opacity .35s ease,clip-path .68s cubic-bezier(.25,.65,.25,1); }
+  .lesson-band { transition:opacity .22s ease,left .28s ease,top .28s ease,width .28s ease,height .28s ease,transform .28s ease; }
+  .band-row:not(.revealed) { left:50%; width:0; }
+  .band-column:not(.revealed) { top:50%; height:0; }
+  .band-box:not(.revealed) { transform:translateY(4px) scale(.96); }
+  .lesson-band.revealed { transition-duration:.26s,.42s,.42s,.42s,.42s,.36s; transition-timing-function:cubic-bezier(.22,.72,.28,1); }
   .lesson-input b,.lesson-input .lesson-pencil { transition:background-color .22s,color .22s; }
 }
 .lesson-band::before { content:""; position:absolute; inset:0; background:var(--band-color); opacity:.12; }
