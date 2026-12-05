@@ -141,10 +141,28 @@ export class PlayerDirectory {
     } else if(path==='/api/stats') {
       if(peer && peer!==id && !link?.accepted) return fail('Only friends can view these stats.');
       const owner=peer||id;
-      const stats=this.rows("SELECT COUNT(*) AS games, COUNT(CASE WHEN mode='1v1 Duel' AND outcome='Won' THEN 1 END) AS wins, COALESCE(SUM(CASE WHEN mode='Tile Rush' THEN tiles END),0) AS claims FROM results WHERE player=?",owner)[0];
+      const args=[owner];
+      let scope='player=?';
+      if (typeof data.level === 'string' && data.level) {
+        scope+=' AND level=?';
+        args.push(data.level);
+      }
+      const stats=this.rows(`WITH games AS (
+        SELECT *, outcome IN ('Won','Solved') AS win FROM results WHERE ${scope}
+      ), runs AS (
+        SELECT *, SUM(1-win) OVER (ORDER BY ended,match ROWS UNBOUNDED PRECEDING) AS run FROM games
+      ), streaks AS (
+        SELECT run,SUM(win) AS length FROM runs GROUP BY run
+      )
+      SELECT COUNT(*) AS games, COUNT(CASE WHEN mode='1v1 Duel' AND win THEN 1 END) AS wins,
+        COUNT(CASE WHEN win THEN 1 END) AS victories, COUNT(CASE WHEN win AND mistakes=0 THEN 1 END) AS flawless,
+        COALESCE(SUM(CASE WHEN mode='Tile Rush' THEN tiles END),0) AS claims,
+        MIN(solve) AS fastest, AVG(solve) AS average,
+        COALESCE((SELECT length FROM streaks ORDER BY run DESC LIMIT 1),0) AS currentStreak,
+        COALESCE((SELECT MAX(length) FROM streaks),0) AS bestStreak FROM games`,...args)[0];
       const best=this.rows('SELECT level, MIN(solve) AS time FROM results WHERE player=? AND solve IS NOT NULL GROUP BY level ORDER BY time',owner);
       const offset=Number.isSafeInteger(data.offset)&&data.offset>0?data.offset:0;
-      const history=owner===id?this.rows('SELECT ended,mode,level,outcome,tiles,mistakes,place,solve FROM results WHERE player=? ORDER BY ended DESC,match LIMIT 20 OFFSET ?',id,offset):[];
+      const history=owner===id?this.rows(`SELECT ended,mode,level,outcome,tiles,mistakes,place,solve FROM results WHERE ${scope} ORDER BY ended DESC,match DESC LIMIT 20 OFFSET ?`,...args,offset):[];
       return Response.json({stats,best,history});
     } else return fail('Unknown action.');
     this.notify(id,peer);

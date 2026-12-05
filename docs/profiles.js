@@ -107,17 +107,48 @@
     if(me) await show(me.username || section==='invites' ? section : 'account');
   }
   function time(ms) {const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-  async function show(page,friend=null,offset=0,activity=null) {
+  async function show(page,friend=null,offset=0,activity=null,level='') {
     const version=++revision;
     section=page;
     const elements=[];
     panel.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===page)));
     if(page==='stats') {
-      const {stats,best,history}=await api('stats',{code:friend?.code,offset});
-      elements.push(el('h3',friend ? friend.name+'’s stats' : 'Your stats'),line('Games played',el('b',stats.games)),line('Duel wins',el('b',stats.wins)),line('Tile Rush tiles',el('b',stats.claims)));
-      elements.push(el('h3','Best solve times'));
-      for(const row of best) elements.push(line(row.level,el('b',time(row.time))));
-      if(!best.length) elements.push(el('p','Complete a puzzle to record a time.'));
+      const {stats,history}=await api('stats',{code:friend?.code,offset,level});
+      const filters=el('div');
+      filters.className='stat-filters';
+      filters.setAttribute('role','group');
+      filters.setAttribute('aria-label','Puzzle difficulty');
+      for(const choice of ['', ...Array.from(document.querySelectorAll('#levelField input'),input=>input.value)]) {
+        const control=button(choice || 'All',async()=>{
+          await show(page,friend,0,null,choice);
+          content.querySelector('.stat-filters [aria-pressed=true]')?.focus({preventScroll:true});
+        });
+        control.setAttribute('aria-pressed',String(level===choice));
+        filters.append(control);
+      }
+      const hero=el('div');
+      hero.className='stat-record';
+      hero.append(el('span','Best solve time'),el('strong',stats.fastest==null?'—':time(stats.fastest)),
+        el('small',level || 'All difficulties'));
+      elements.push(el('h3',friend ? friend.name+'’s stats' : 'Your stats'),filters,hero);
+      function metrics(title,entries) {
+        const group=el('dl');
+        group.className='stat-metrics';
+        for(const [label,value] of entries) {
+          const card=el('div');
+          card.append(el('dt',label),el('dd',String(value)));
+          group.append(card);
+        }
+        elements.push(el('h3',title),group);
+      }
+      metrics('Match record',[
+        ['Games played',stats.games],['Wins & solves',stats.victories],
+        ['Win rate',stats.games?Math.round(100*stats.victories/stats.games)+'%':'—'],['Mistake-free wins',stats.flawless]
+      ]);
+      metrics('Personal records',[
+        ['Average solve',stats.average==null?'—':time(stats.average)],['Tile Rush tiles',stats.claims],
+        ['Current win streak',stats.currentStreak],['Best win streak',stats.bestStreak],['Duel wins',stats.wins]
+      ]);
       if(!friend){
         elements.push(el('h3','Match history'));
         if(history.length){
@@ -138,8 +169,8 @@
           elements.push(list);
         }
         if(!history.length)elements.push(el('p','No recorded games yet.'));
-        if(offset)elements.push(button('Previous',()=>show(page,null,offset-20)));
-        if(offset+history.length<stats.games)elements.push(button('Next',()=>show(page,null,offset+20)));
+        if(offset)elements.push(button('Previous',()=>show(page,null,offset-20,null,level)));
+        if(offset+history.length<stats.games)elements.push(button('Next',()=>show(page,null,offset+20,null,level)));
       }
     } else if(page==='friends') {
       const friends=await api('friends',{room:inviting?room:null});
