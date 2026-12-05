@@ -5,9 +5,9 @@ function stopLesson() { clearTimeout(lessonTimer); }
 function startLesson(container, finish) {
   const titles = ['Read the board', 'Place a digit', 'Use pencil notes'];
   const captions = [
-    'Each row, column, and 3 × 3 box contains the digits 1–9 exactly once.',
-    'Select the gap in the middle row. The missing digit is 9. Tap 9 to place it.',
-    'Turn on Pencil to try possible digits in an empty tile. Tap a note again to remove it.'
+    'The numbers already on the board are your clues. Follow the gold row across, the pink column down, and the green 3 × 3 box. Each of these groups needs every digit from 1 to 9 exactly once. To work out what belongs in an empty tile, check all three groups that touch it.',
+    'Look across the middle row. You can find every digit from 1 to 8, even though they appear out of order. That leaves 9 for the only empty tile. Check its column and box for another 9, then select the tile and tap 9 on the number pad.',
+    'When several digits still seem possible, select the tile and turn Pencil on. Tap digits to leave small notes while you solve nearby tiles. As new clues rule out a digit, tap it again to remove its note. When only one possibility remains, turn Pencil off and enter your answer.'
   ];
   let step = 0;
   function render() {
