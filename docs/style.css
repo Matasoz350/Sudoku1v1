@@ -539,7 +539,11 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 .lesson-pencil svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .lesson-input .lesson-pencil.guide-tap { color:white; background:#155f51; }
 .lesson-pencil small { color:inherit; font-size:.7rem; }
-.lesson footer { justify-content:space-between; }.lesson p { line-height:1.45; }.lesson footer button:last-child { background:var(--teal)!important;color:white!important; }
+.lesson footer { justify-content:space-between; }.lesson p { line-height:1.5; }
+.lesson .term-row { color:#925900; }
+.lesson .term-column { color:#ad2767; }
+.lesson .term-block { color:#117446; }
+.lesson footer button:last-child { background:var(--teal)!important;color:white!important; }
 @media(prefers-reduced-motion:reduce){.lesson-grid span{transition:none;}}
 @media(prefers-reduced-motion:no-preference) {
   .lesson .guide-target,.lesson .guide-tap { position:relative; }

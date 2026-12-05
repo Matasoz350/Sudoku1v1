@@ -5,9 +5,9 @@ function stopLesson() { clearTimeout(lessonTimer); }
 function startLesson(container, finish) {
   const titles = ['Read the board', 'Place a digit', 'Use pencil notes'];
   const captions = [
-    'The numbers already on the board are your clues. Follow the gold row across, the pink column down, and the green 3 × 3 box. Each of these groups needs every digit from 1 to 9 exactly once. To work out what belongs in an empty tile, check all three groups that touch it.',
-    'Look across the middle row. You can find every digit from 1 to 8, even though they appear out of order. That leaves 9 for the only empty tile. Check its column and box for another 9, then select the tile and tap 9 on the number pad.',
-    'When several digits still seem possible, select the tile and turn Pencil on. Tap digits to leave small notes while you solve nearby tiles. As new clues rule out a digit, tap it again to remove its note. When only one possibility remains, turn Pencil off and enter your answer.'
+    'Some tiles are already filled in. Use them as clues to fill the empty tiles. Every <strong class="term-row">row</strong>, <strong class="term-column">column</strong>, and 3 × 3 <strong class="term-block">block</strong> must contain all nine digits, from 1 to 9, with no repeats.',
+    'Look at the middle <strong class="term-row">row</strong>. It already has 1 through 8, so the empty tile must be 9. Tap the empty tile, then tap 9 on the number pad.',
+    'If you’re unsure which digit belongs in a tile, tap the tile and turn Pencil on. Tap a digit to add a small note. Tap it again to erase the note. When you know the answer, turn Pencil off and enter the digit.'
   ];
   let step = 0;
   function render() {
@@ -19,7 +19,7 @@ function startLesson(container, finish) {
     title.textContent = titles[step];
     title.tabIndex = -1;
     title.focus({preventScroll:true});
-    root.querySelector('p').textContent = captions[step];
+    root.querySelector('p').innerHTML = captions[step];
     const grid = root.querySelector('.lesson-grid');
     const input = root.querySelector('.lesson-input');
     const pencil = input.firstElementChild;
