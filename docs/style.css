@@ -487,3 +487,36 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 .stat-metrics dt { color:#425e52; font-size:.81rem; font-weight:600; }
 .stat-metrics dd { margin:0; font-size:1.55rem; font-weight:720; letter-spacing:-.04em; font-variant-numeric:tabular-nums; color:#164e40; }
 .stat-metrics div:last-child:nth-child(odd) { grid-column:1/-1; flex-direction:row; align-items:center; min-height:50px; }
+
+#profilePanel,#profilePanel:has(.stat-record) { inset:0; margin:0; width:100%; max-width:none; height:100dvh; max-height:none; border:0; border-radius:0; background:#f6f3e9; overscroll-behavior:contain; }
+.profile-shell { max-width:650px; margin:auto; padding:env(safe-area-inset-top) 0 max(20px,env(safe-area-inset-bottom)); }
+#profilePanel .setup-heading { display:flex; flex-direction:column; align-items:flex-start; gap:18px; padding:20px 24px; background:transparent; color:#153c34; }
+#profilePanel #profileBack { color:var(--teal); background:transparent; border:0; padding:8px 0; }
+#profilePanel .setup-heading h2 { font-size:clamp(2rem,7vw,3rem); line-height:1.04; letter-spacing:-.05em; }
+#profileMenu { padding:0 20px; }
+.profile-major { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#profilePanel .profile-major button { display:grid; align-content:space-between; justify-items:start; min-height:130px; padding:18px; border-radius:18px; text-align:left; font-size:1.15rem; background:#164f42; color:#fff9e9; }
+#profilePanel .profile-major button+button { background:#dce8da; color:#174638; }
+.profile-major i { font:normal 2rem/1 system-ui; }
+.profile-minor { margin-top:16px; padding:0 16px; border:1px solid #d5dacd; border-radius:16px; background:#fffdf6; }
+#profilePanel .profile-minor button { display:flex; justify-content:space-between; width:100%; padding:16px 0; border-radius:0; background:transparent; text-align:left; }
+.profile-minor button+button { border-top:1px solid #dde1d6!important; }
+.profile-minor button::after { content:'›'; color:#557361; }
+#profilePanel .sound-setting { display:flex; align-items:center; justify-content:space-between; background:#fffdf6; padding:15px; border-radius:12px; font-size:1rem; }
+#profilePanel .sound-setting input { width:22px; accent-color:var(--teal); }
+.lesson { max-width:425px; margin:auto; }
+.lesson small { color:#526b5c; font-weight:650; }
+#profileContent .lesson h3 { margin:5px 0 14px; font-size:1.5rem; }
+.lesson-grid { display:grid; grid-template-columns:repeat(9,1fr); border:2px solid #264a40; border-radius:6px; overflow:hidden; background:#fffdf7; }
+.lesson-grid span { aspect-ratio:1; display:grid; place-items:center; border-right:1px solid #cad3c7; border-bottom:1px solid #cad3c7; font-size:clamp(.9rem,4vw,1.35rem); transition:background .22s; }
+.lesson-grid span:nth-child(3n){border-right-color:#365b4b;}
+.lesson-grid span:nth-child(n+19):nth-child(-n+27),.lesson-grid span:nth-child(n+46):nth-child(-n+54){border-bottom-color:#365b4b;}
+.guide-row { background:#f4d899; }.guide-col { background:#c9dcea; }.guide-box,.guide-peer { background:#dcebdd; }.guide-target,.lesson-input .guide-tap { background:#155f51;color:white; }.lesson-grid .guide-note { place-items:start; padding:3px; font-size:.65rem; }
+.lesson-input { margin-top:8px; }.lesson-input>div,.lesson footer { display:flex; gap:4px; }.lesson-input b,.lesson-input span { padding:5px; background:#e2e8db; border-radius:5px; text-align:center; }.lesson-input b { flex:1; }.lesson-input span { display:inline-block; margin-bottom:5px; }
+.lesson footer { justify-content:space-between; }.lesson p { line-height:1.45; }.lesson footer button:last-child { background:var(--teal)!important;color:white!important; }
+@media(prefers-reduced-motion:reduce){.lesson-grid span{transition:none;}}
+@media(prefers-reduced-motion:no-preference) {
+  .lesson .guide-target,.lesson .guide-tap { position:relative; }
+  .lesson .guide-target::after,.lesson .guide-tap::after { content:""; position:absolute; pointer-events:none; inset:12%; border:2px solid #efca77; border-radius:50%; animation:lesson-touch .65s ease-out both; }
+  @keyframes lesson-touch { from { opacity:1; transform:scale(.45); } to { opacity:0; transform:scale(1.35); } }
+}

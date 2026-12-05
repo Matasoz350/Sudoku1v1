@@ -45,7 +45,7 @@ const boardAudio = (() => {
     tone(1480, 1430, 0.028, 0.17 * level, start);
   }
   function playWave(delays) {
-    if (context?.state !== 'running') return;
+    if (localStorage.getItem('duel-sound') === 'off' || context?.state !== 'running') return;
     const start = context.currentTime;
     // The placement sounds the first tile. Closely spaced diagonals share a beat.
     let lastBeat = 0;
@@ -56,7 +56,7 @@ const boardAudio = (() => {
     }
   }
   function play(cue) {
-    if (context?.state !== 'running') return;
+    if (localStorage.getItem('duel-sound') === 'off' || context?.state !== 'running') return;
     const t = context.currentTime;
     switch (cue) {
       case 'correct':

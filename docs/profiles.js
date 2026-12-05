@@ -97,21 +97,42 @@
     $('profileMember').hidden=!me;
     $('profileTitle').textContent=me ? me.name : 'Player profile';
   }
-  async function open(inLobby,page=inLobby?'friends':'stats') {
+  async function open(inLobby,page=inLobby?'friends':'hub') {
     inviting=inLobby;section=page;
     panel.showModal();
     if(key()) {
       try { me=await api('me'); } catch(error) { if(error.message!=='Please sign in again.') throw error; clearLogin(); }
     }
     setMember();
-    if(me) await show(me.username || section==='invites' ? section : 'account');
+    if(panel.open) await show(section);
   }
   function time(ms) {const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
   async function show(page,friend=null,offset=0,activity=null,level='') {
     const version=++revision;
+    stopLesson();
+    if(page!==section) panel.scrollTop=0;
     section=page;
     const elements=[];
-    panel.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===page)));
+    const authNeeded=!me && ['account','stats','friends','invites'].includes(page);
+    $('profileMenu').hidden=page!=='hub';
+    $('profileGuest').hidden=!authNeeded;
+    $('profileMember').hidden=authNeeded || page==='hub';
+    $('profileTitle').textContent=({hub:me?.name || 'Profile',stats:'Statistics',friends:'Friends',invites:'Activity',account:'Account',settings:'Settings',guide:'How to play'})[page];
+    status.textContent='';
+    if(authNeeded || page==='hub') return;
+    if(page==='guide') {
+      content.replaceChildren();
+      startLesson(content,()=>show('hub'));
+      return;
+    }
+    if(page==='settings') {
+      const toggle=el('input');toggle.type='checkbox';
+      toggle.checked=localStorage.getItem('duel-sound')!=='off';
+      toggle.onchange=()=>localStorage.setItem('duel-sound',toggle.checked?'on':'off');
+      const label=el('label','Game sounds');label.className='sound-setting';label.append(toggle);
+      content.replaceChildren(label);
+      return;
+    }
     if(page==='stats') {
       const {stats,history}=await api('stats',{code:friend?.code,offset,level});
       const filters=el('div');
@@ -226,7 +247,7 @@
         form.onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('upgrade',{username:user.value,password:pass.value})));};
         elements.push(el('h3','Set up password sign-in'),el('p','Choose a username and a password of at least 10 characters for this profile.'),form);
       }
-      elements.push(button('Sign out',async()=>{await api('logout');clearLogin();setMember();authTab(true);}));
+      elements.push(button('Sign out',async()=>{await api('logout');clearLogin();setMember();authTab(true);await show('hub');}));
 
     }
     if(version===revision) content.replaceChildren(...elements);
@@ -270,7 +291,9 @@
     } catch(error){if(version===cardVersion)info.textContent=error.message;}
   };
   $('playerCard').onclose=()=>{cardVersion++;};
-  panel.onclose=()=>{revision++;content.replaceChildren();status.textContent='';};
+  $('profileBack').onclick=()=>section==='hub'?panel.close():run(()=>show('hub'));
+  panel.oncancel=e=>{if(section!=='hub'){e.preventDefault();run(()=>show('hub'));}};
+  panel.onclose=()=>{stopLesson();revision++;content.replaceChildren();status.textContent='';};
   $('activityBell').onclick=()=>run(()=>open(false,'invites'));
   $('openProfile').onclick=()=>run(()=>open(false));
   $('friendInvite').onclick=()=>run(()=>open(true));
@@ -294,7 +317,7 @@
     for(const id of ['signin','signup','recover']) $(id).reset();
     setMember();
     if(inviting && socket){socket.onclose=null;socket.close();connect();}
-    await show(!me.username?'account':inviting?'friends':'stats');
+    await show(!me.username?'account':inviting?'friends':section==='account'?'hub':section);
   }
   $('signup').onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('create',{username:$('nickname').value,password:$('newPassword').value})));};
   $('signin').onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('login',{username:$('loginName').value,password:$('loginPassword').value})));};
