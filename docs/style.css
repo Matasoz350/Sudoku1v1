@@ -559,3 +559,100 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   .lesson > p { margin:0 0 12px; }
   .lesson footer { align-self:start; flex-wrap:wrap; gap:5px; }
 }
+
+/* Turn the play surface sideways when a touch device is rotated. */
+@media (orientation: landscape) and (any-pointer: coarse) {
+  body:has(#race:not([hidden])) {
+    --play-gap: clamp(8px, 2vw, 28px);
+    --board-column: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px), calc(100% - clamp(225px, 28vw, 350px) - var(--play-gap)));
+    height: 100dvh;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding: calc(env(safe-area-inset-top) + 6px) max(10px, env(safe-area-inset-right))
+             calc(env(safe-area-inset-bottom) + 6px) max(10px, env(safe-area-inset-left));
+  }
+  body:has(#race:not([hidden])) > :is(header,main) {
+    grid-area: 1 / 1;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  body:has(#race:not([hidden])) header {
+    align-self: start;
+    justify-self: end;
+    width: calc(100% - var(--board-column) - var(--play-gap));
+    height: 36px;
+    z-index: 1;
+  }
+  #race:not([hidden]) {
+    height: 100%;
+    display: grid;
+    grid-template-columns: var(--board-column) minmax(0, 1fr);
+    grid-template-rows: 36px auto auto auto auto auto minmax(0, 1fr) auto;
+    column-gap: var(--play-gap);
+  }
+  #race > * { grid-column: 2; }
+  #race .board-space {
+    grid-area: 1 / 1 / -1 / 2;
+    display: grid;
+    place-items: center;
+    container-type: size;
+    min-width: 0;
+    min-height: 0;
+  }
+  #race #grid {
+    width: min(100cqw, 100cqh);
+    aspect-ratio: 1;
+    grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr));
+  }
+  #race .tile { font-size: min(3rem, 6cqmin); }
+  #race .notes { font-size: min(1rem, 2.4cqmin); }
+  #continueWait { grid-row: 2; margin: 0; }
+  #rushScoreboard { grid-row: 3; }
+  #race .board-top { grid-row: 4; }
+  #race .board-stats { grid-row: 5; padding: 3px 0; }
+  #race .tools { grid-row: 6; margin: 0; }
+  #race #pad {
+    grid-row: 7;
+    place-self: center;
+    width: 100%;
+    max-width: 28rem;
+    height: 100%;
+    max-height: 28rem;
+    margin: 0;
+    padding: 3px 0;
+    grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+    gap: clamp(4px, 1vmin, 10px);
+  }
+  #race #pad button { min-height: 0; font-size: clamp(1.25rem, 5vmin, 2.6rem); }
+  #race .board-actions { grid-row: 8; margin: 0; }
+  #race .board-actions:not(:has(> :not([hidden]))) { display: none; }
+  #rushScoreboard:not([hidden]) ~ .board-top {
+    position: static;
+    justify-self: end;
+    align-self: center;
+    grid-row: 5;
+    z-index: 1;
+  }
+  #rushScoreboard:not([hidden]) ~ .board-stats { padding-right: 52px; }
+  @media (max-height: 500px) {
+    #rushScoreboard:not([hidden]) ~ .tools { margin-right: 7rem; }
+    #rushScoreboard:not([hidden]) ~ .board-actions { grid-row: 6; justify-self: end; }
+    #race #rushTimer { height: 44px; }
+    #race #rushSeconds, #race .rush-side strong { font-size: 1.25rem; }
+    #race #rushScoreboard { padding: 2px; gap: 2px; grid-template-columns: 1fr 1.3fr 1fr; }
+    #race .rush-side { gap: 0; }
+    #rushScoreboard:not([hidden]) ~ .board-stats { min-height: 38px; }
+    #race #pauseGame { width: 36px; height: 36px; }
+    #race .tools button { flex-direction: row; font-size: .85rem; }
+    #race .tools svg { width: 18px; height: 18px; }
+    #race .tools small { position: static; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #race .board-space { animation: landscape-board-in 240ms ease-out; }
+  }
+}
+@keyframes landscape-board-in {
+  from { transform: translateX(12px); }
+  to { transform: translateX(0); }
+}
