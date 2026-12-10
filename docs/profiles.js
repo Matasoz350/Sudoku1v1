@@ -98,27 +98,54 @@
     $('profileTitle').textContent=me ? me.name : 'Player profile';
   }
   async function open(inLobby,page=inLobby?'friends':'hub') {
-    inviting=inLobby;section=page;
+    inviting=inLobby;
+    me=null;
+    const ready=show(page);
+    panel.scrollTop=0;
     panel.showModal();
-    if(key()) {
-      try { me=await api('me'); } catch(error) { if(error.message!=='Please sign in again.') throw error; clearLogin(); }
-    }
-    setMember();
-    if(panel.open) await show(section);
+    await ready;
   }
   function time(ms) {const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
   async function show(page,friend=null,offset=0,activity=null,level='') {
     const version=++revision;
+    try {
+      await renderPage(version,page,friend,offset,activity,level);
+    } catch(error) {
+      if(version===revision) status.textContent=error.message;
+    }
+  }
+  async function renderPage(version,page,friend,offset,activity,level) {
     stopLesson();
     if(page!==section) panel.scrollTop=0;
     section=page;
     const elements=[];
-    const authNeeded=!me && ['account','stats','friends','invites'].includes(page);
+    const protectedPage=['account','stats','friends','invites'].includes(page);
+    const token=key();
+    content.replaceChildren();
     $('profileMenu').hidden=page!=='hub';
+    $('profileGuest').hidden=true;
+    $('profileMember').hidden=true;
+    $('profileTitle').textContent=({hub:me?.name || (token && localStorage.getItem('sudoku-profile-name')) || 'Profile',stats:'Statistics',friends:'Friends',invites:'Activity',account:'Account',settings:'Settings',guide:'How to play'})[page];
+    status.textContent='';
+    if(!me && token && (protectedPage || page==='hub')) {
+      if(protectedPage) status.textContent='Loading…';
+      try {
+        const account=await api('me',{},token);
+        if(version!==revision || token!==key()) return;
+        me=account;
+        avatar(me.name);
+        if(page==='hub') $('profileTitle').textContent=me.name;
+      } catch(error) {
+        if(version!==revision || token!==key()) return;
+        if(error.message!=='Please sign in again.') throw error;
+        clearLogin();
+        if(page==='hub') $('profileTitle').textContent='Profile';
+      }
+      status.textContent='';
+    }
+    const authNeeded=!me && protectedPage;
     $('profileGuest').hidden=!authNeeded;
     $('profileMember').hidden=authNeeded || page==='hub';
-    $('profileTitle').textContent=({hub:me?.name || 'Profile',stats:'Statistics',friends:'Friends',invites:'Activity',account:'Account',settings:'Settings',guide:'How to play'})[page];
-    status.textContent='';
     if(authNeeded || page==='hub') return;
     if(page==='guide') {
       content.replaceChildren();
@@ -133,6 +160,7 @@
       content.replaceChildren(label);
       return;
     }
+    if(['stats','friends','invites'].includes(page)) status.textContent='Loading…';
     if(page==='stats') {
       const {stats,history}=await api('stats',{code:friend?.code,offset,level});
       const filters=el('div');
@@ -195,6 +223,7 @@
       }
     } else if(page==='friends') {
       const friends=await api('friends',{room:inviting?room:null});
+      if(version!==revision) return;
       elements.push(el('h3',inviting?'Invite friends to this room':'Friends'),line('Your friend code',el('b',me.code)),button('Copy friend code',async()=>{await navigator.clipboard.writeText(me.code);status.textContent='Friend code copied.';}));
       const form=el('form'),input=el('input');input.placeholder='Friend code or username';input.setAttribute('aria-label',input.placeholder);input.required=true;input.maxLength=24;input.autocapitalize='none';input.spellcheck=false;
       form.append(input,el('button','Send friend request'));
@@ -250,7 +279,10 @@
       elements.push(button('Sign out',async()=>{await api('logout');clearLogin();setMember();authTab(true);await show('hub');}));
 
     }
-    if(version===revision) content.replaceChildren(...elements);
+    if(version===revision) {
+      status.textContent='';
+      content.replaceChildren(...elements);
+    }
   }
   let cardVersion=0;
   window.showLobbyProfile=async player=>{
