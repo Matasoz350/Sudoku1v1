@@ -882,3 +882,16 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 :root[data-appearance=mono] dialog::backdrop { background: #151515b8; }
 :root[data-appearance=midnight] :is(#pausePanel,#awayPanel,#leavePanel)::backdrop { background: #10192a; }
 :root[data-appearance=mono] :is(#pausePanel,#awayPanel,#leavePanel)::backdrop { background: #252525; }
+
+:root[data-appearance=midnight] #race #grid {
+  --board: #fff;
+  --ink: #172941;
+  --board-line: #9aaac0;
+  --peer: #eef4fc;
+  --same: #dceaff;
+  --selected: #c4ddff;
+  color-scheme: light;
+}
+:root[data-appearance=midnight] #race #grid .tile:not(.given):not(.wrong):not(.red-digit) { color: #174eae; }
+:root[data-appearance=midnight] #race #grid .tile.red-digit:not(.wrong) { color: #a83247; }
+:root[data-appearance=midnight] #race #grid .notes { color: #415a7b; }
