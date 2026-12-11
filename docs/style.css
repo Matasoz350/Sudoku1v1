@@ -914,3 +914,23 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 
 :root[data-appearance=midnight] #result { box-shadow: 0 20px 80px #080f2140; }
 :root[data-appearance=midnight] #resultLevel { color: var(--link); }
+
+/* Paint beneath the system indicators in the installed iPhone app. */
+:root { --status-strip: #134b40; }
+:root[data-appearance=midnight] { --status-strip: #1d2c47; }
+:root[data-appearance=mono] { --status-strip: #242424; }
+body::before, #profilePanel[open]::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--status-strip);
+  pointer-events: none;
+  z-index: 20;
+}
+body:not(:has(#home:not([hidden]))) {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  body:has(#race:not([hidden])) { padding-top: 0; }
+}
