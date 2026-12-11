@@ -656,3 +656,12 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   from { transform: translateX(12px); }
   to { transform: translateX(0); }
 }
+
+#challengeTabs:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 651px) {
+  #challengeTabs:not([hidden]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+#race .tile.partner-peer:not(.peer):not(.same):not(.wrong) { background: #fff1d2; }
+#race .tile.partner-same:not(.same):not(.selected):not(.wrong) { background: #ffe2a6; }
+#race .tile.partner-selected:not(.selected):not(.wrong) { background: #ffd48c; }
+#race .tile.partner-selected { box-shadow: inset 0 0 0 2px #a95c00; }

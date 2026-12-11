@@ -146,6 +146,47 @@ function claimTile(game, seat, action, now) {
   return true;
 }
 
+export function newCoopBoard(game) {
+  return { board: [...game.clues], lastMove: null };
+}
+
+function playCoop(game, seat, action, now) {
+  const { index, digit, type } = action;
+  const shared = game.coop;
+  const player = game.players[seat];
+  if (!Number.isInteger(index) || index < 0 || index >= 81 || shared.board[index]) return false;
+  player.notes ??= Array(81).fill(0);
+  if (type === 'erase') {
+    if (!player.board[index] && !player.notes[index]) return false;
+    player.board[index] = player.notes[index] = 0;
+    return true;
+  }
+  if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
+  if (type === 'note' && !player.board[index]) {
+    player.notes[index] ^= 1 << digit;
+    return true;
+  }
+  if (type !== 'move' || player.board[index] === digit) return false;
+  player.notes[index] = 0;
+  if (digit !== game.solution[index]) {
+    player.board[index] = digit;
+    player.mistakes++;
+    return true;
+  }
+  shared.board[index] = digit;
+  shared.lastMove = { index, seat };
+  player.filled++;
+  for (const peer of game.players) {
+    peer.board[index] = 0;
+    if (peer.notes) peer.notes[index] = 0;
+  }
+  if (shared.board.every(Boolean)) {
+    game.winner = -1;
+    game.reason = 'solved';
+    game.end = now;
+  }
+  return true;
+}
 export function change(game, seat, action, now) {
   const p = game.players[seat];
   const round = game.round ?? 1;
@@ -177,9 +218,11 @@ export function change(game, seat, action, now) {
     if (game.players.length === 2 && game.players.every(player => player.rematch)) {
       const next = newRace(game.level);
       if (game.shared) next.shared = newSharedBoard();
+      if (game.coop) next.coop = newCoopBoard(next);
       for (const player of game.players) {
         const slot = join(next, player.key);
         next.players[slot].profile = player.profile;
+        next.players[slot].name = player.name;
         next.players[slot].ready = true;
       }
       Object.assign(game, next, { round: round + 1, reason: null, start: now + 3000 });
@@ -202,7 +245,7 @@ export function change(game, seat, action, now) {
     game.pause = null;
   }
   if (action.type === 'leave' && !game.solo) {
-    game.winner = 1 - seat;
+    game.winner = game.coop ? -1 : 1 - seat;
     game.end = game.pause?.at ?? now;
     game.reason = 'left';
     game.pause = null;
@@ -223,12 +266,13 @@ export function change(game, seat, action, now) {
     game.pause = { at: now, ready: [], resumeAt: 0 };
     return true;
   }
-  if (action.type === 'surrender' && !game.solo) {
+  if (action.type === 'surrender' && !game.solo && !game.coop) {
     game.winner = 1 - seat;
     game.end = now;
     game.reason = 'surrender';
     return true;
   }
+  if (game.coop) return playCoop(game, seat, action, now);
   if (game.shared) return claimTile(game, seat, action, now);
   if (now < p.until) return false;
   p.notes ??= Array(81).fill(0);
@@ -295,12 +339,13 @@ export function snapshot(game, seat, now) {
     ...game.tournament, out: !!me.out,
     players: game.players.map((p,i) => ({ seat:i, code:p.profile || null, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
   };
-  return { seat, lobbyPlayers: !game.start && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, ...clock, opponentMistakes: other?.mistakes ?? 0, turnMs: rushTurnMs, deadline: clock ? clock.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  const board = game.coop ? game.coop.board.map((value,i) => value || me.board[i]) : me.board;
+  return { seat, coop: game.coop && { lastMove: game.coop.lastMove }, lobbyPlayers: !game.start && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, ...clock, opponentMistakes: other?.mistakes ?? 0, turnMs: rushTurnMs, deadline: clock ? clock.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
-    wrong: visible ? me.board.map((v,i) => !!v && v !== game.solution[i]) : null,
+    wrong: visible ? board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,
     ready: me.ready, joined: !!other, otherReady: !!other?.ready, otherFilled: other?.filled ?? 0,
     filled: me.filled, mistakes: me.mistakes, until: me.until + (shift && me.until > pause.at ? shift : 0), penalties: me.penalties,
     clues: game.start && now >= game.start ? game.clues : null,
-    board: game.start && now >= game.start ? me.board : null };
+    board: visible ? board : null };
 }

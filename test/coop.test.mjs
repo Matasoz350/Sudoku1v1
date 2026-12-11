@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { change, join, newCoopBoard, newRace, snapshot } from '../server/race.mjs';
+
+test('co-op shares correct digits, keeps mistakes private, and finishes together', () => {
+  const game = newRace();
+  game.coop = newCoopBoard(game);
+  join(game, 'first');
+  join(game, 'second');
+  change(game, 0, { type: 'ready' }, 100);
+  change(game, 1, { type: 'ready' }, 200);
+  const now = game.start;
+  const openTiles = game.clues.flatMap((digit, index) => digit ? [] : [index]);
+  const [first, ...remaining] = openTiles;
+  const move = (seat, index, digit) => change(game, seat, { type: 'move', index, digit }, now);
+  const answer = game.solution[first];
+  for (let n = 1; n <= 3; n++) assert.ok(move(0, first, (answer+n-1)%9+1));
+  assert.equal(snapshot(game, 0, now).wrong[first], true);
+  assert.equal(snapshot(game, 1, now).board[first], 0);
+  assert.equal(snapshot(game, 0, now).until, 0);
+  assert.ok(move(1, first, answer));
+  assert.equal(snapshot(game, 0, now).board[first], answer);
+  assert.deepEqual(snapshot(game, 0, now).coop.lastMove, { index: first, seat: 1 });
+  assert.equal(move(0, first, answer), false);
+  assert.equal(change(game, 0, { type: 'surrender' }, now), false);
+  for (const [turn, index] of remaining.entries()) assert.ok(move(turn%2, index, game.solution[index]));
+  assert.equal(game.reason, 'solved');
+  assert.equal(snapshot(game, 0, now).reason, snapshot(game, 1, now).reason);
+  for (const seat of [0, 1]) assert.ok(change(game, seat, { type: 'rematch', round: 1 }, now));
+  assert.deepEqual(game.coop.board, game.clues);
+  assert.equal(game.coop.lastMove, null);
+});

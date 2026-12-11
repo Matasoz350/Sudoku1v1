@@ -1,6 +1,6 @@
 import { directory, records } from './profiles.mjs';
 export { PlayerDirectory } from './profiles.mjs';
-import { practiceSeed, personalGame, newSharedBoard, newRace, join, change, snapshot } from './race.mjs';
+import { practiceSeed, personalGame, newSharedBoard, newCoopBoard, newRace, join, change, snapshot } from './race.mjs';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export default {
@@ -30,7 +30,7 @@ export class RaceRoom {
       if(!game || game.solo || game.start) return new Response(null,{status:409});
       const players=game.players || [...(await this.ctx.storage.get(Array.from({length:game.playerCount},(_,i)=>'player:'+i))).values()];
       if(!players.some(p=>p.profile===id) || players.length >= (game.tournament?16:2)) return new Response(null,{status:409});
-      return new Response(game.tournament?'Tournament':game.shared?'Tile Rush':'1v1 Duel');
+      return new Response(game.tournament?'Tournament':game.shared?'Tile Rush':game.coop?'Co-op':'1v1 Duel');
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
@@ -42,6 +42,19 @@ export class RaceRoom {
     try { action = JSON.parse(raw); } catch { return ws.close(1008, 'Invalid message'); }
     if (!action || typeof action !== 'object') return ws.close(1008, 'Invalid message');
     await this.ctx.blockConcurrencyWhile(async () => {
+      const selection = ws.deserializeAttachment();
+      if (action.type === 'select') {
+        if (!selection?.coop || action.round !== selection.round ||
+            !Number.isInteger(action.index) || action.index < 0 || action.index > 80 ||
+            selection.index === action.index) return;
+        ws.serializeAttachment({ ...selection, index: action.index });
+        for (const peer of this.ctx.getWebSockets()) {
+          const other = peer.deserializeAttachment();
+          if (peer.readyState === 1 && other?.coop && other.seat !== selection.seat)
+            peer.send(JSON.stringify({ type: 'partnerSelection', round: action.round, index: action.index }));
+        }
+        return;
+      }
       let game = await this.ctx.storage.get('race');
       // Store tournament boards separately so thirteen undo histories fit comfortably.
       if (game?.playerCount) {
@@ -84,7 +97,8 @@ export class RaceRoom {
         if (!game) {
           const tournament = action.tournament === 'single' || action.tournament === 'elimination';
           game = newRace(action.level ?? (tournament ? 'Easy' : 'Medium'));
-          if (!tournament && !action.solo && action.shared === true) game.shared = newSharedBoard();
+          if (!tournament && !action.solo && action.coop === true) game.coop = newCoopBoard(game);
+          else if (!tournament && !action.solo && action.shared === true) game.shared = newSharedBoard();
           if (tournament) game.tournament = { format: action.tournament, qualified: [] };
           if (!tournament && action.solo === true) {
             game.solo = true;
@@ -146,6 +160,17 @@ export class RaceRoom {
   }
   view(ws, game, seat, now) {
     const view = snapshot(game, seat, now);
+    if (view.coop && view.board) {
+      const current = ws.deserializeAttachment();
+      if (!current.coop || current.round !== view.round)
+        ws.serializeAttachment({ ...current, coop: true, round: view.round });
+      const partner = this.ctx.getWebSockets().find(peer => {
+        const other = peer.deserializeAttachment();
+        return peer.readyState === 1 && other?.coop && other.round === view.round &&
+          other.seat !== seat && other.index !== undefined;
+      });
+      view.coop.selection = partner?.deserializeAttachment().index ?? -1;
+    }
     // Previously loaded clients cannot replace an occupied tile.
     if (view.board && ws.deserializeAttachment()?.version !== 2) {
       view.board = view.board.map((digit,index) => view.wrong[index] ? 0 : digit);

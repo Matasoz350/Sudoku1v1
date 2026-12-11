@@ -173,15 +173,15 @@ export class PlayerDirectory {
 export function records(game,room) {
   const round=game.round??1;
   return game.players.flatMap((p,seat)=>{
-    if(!p.profile) return [];
+    if(!p.profile || (game.coop && game.reason !== 'solved')) return [];
     const t=game.tournament;
     const rank=t?.results?.findIndex(row=>row.seat===seat);
     const row=t?.results?.[rank];
     const total=game.clues.filter(n=>!n).length;
-    const mode=t?'Tournament':game.solo?'Solo':game.shared?'Tile Rush':'1v1 Duel';
+    const mode=t?'Tournament':game.solo?'Solo':game.shared?'Tile Rush':game.coop?'Co-op':'1v1 Duel';
     const won=game.winner===seat;
-    const outcome=game.solo?'Solved':won?'Won':game.winner===-1?'Draw':t?'Eliminated':'Lost';
-    const solved=!game.shared && (row ? row.elapsed!=null : p.filled===total);
+    const outcome=(game.solo||game.coop)?'Solved':won?'Won':game.winner===-1?'Draw':t?'Eliminated':'Lost';
+    const solved=!game.shared && (row ? row.elapsed!=null : game.coop ? game.reason==='solved' : p.filled===total);
     return [[p.profile,room+':'+(t?'tournament':round),game.end,mode,p.roundLevel||game.level,outcome,row?.filled??p.filled,row?.mistakes??(p.mistakes+p.penalties*3),solved?(row?.elapsed??game.end-game.start):null,rank>=0?rank+1:null]];
   });
 }
