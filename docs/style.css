@@ -784,7 +784,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
     color: var(--muted);
   }
   header #activityBell, #pauseGame, #openCodeEntry, #challenge .rules-link,
-  .buttons .alt, #profilePanel button:not([aria-pressed=true]), .setup-choices span,
+  .buttons .alt, #profilePanel button:not([aria-pressed=true]), .setup-choices input:not(:checked) + span,
   .challenge-tabs button[aria-pressed=false], #lobby .avatar, .roster-profile, .match-heading span,
   #pausePanel .matchReturn, #result .matchReturn {
     color: var(--ink);
@@ -855,7 +855,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   #rushScoreboard .rush-red, #rushTimer[data-color=red] { color: #ffa9b7; }
 }
 :root[data-appearance=mono] {
-  .menu-icon, .mode-icon, .brand-icon { filter: grayscale(1); }
+  .mode-icon, .brand-icon { filter: grayscale(1); }
 }
 
 :root:is([data-appearance=midnight],[data-appearance=mono]) {
