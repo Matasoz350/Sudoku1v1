@@ -857,3 +857,28 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 :root[data-appearance=mono] {
   .menu-icon, .mode-icon, .brand-icon { filter: grayscale(1); }
 }
+
+:root:is([data-appearance=midnight],[data-appearance=mono]) {
+  header, #challenge .setup-heading, #profilePanel .setup-heading,
+  .menu-actions :is(#solo,#continueGame,#create) { border-color: var(--line); }
+  #challenge .card { border-top-color: var(--teal); }
+  #challengeTabs button svg { color: var(--link); }
+  #challengeTabs button[aria-pressed=true] svg { color: white; }
+  .menu-actions .mode-icon, #openProfile { color: var(--link); }
+  .menu-actions .mode-icon { background: var(--sage); }
+  #create .mode-icon { color: white; background: #ffffff20; }
+  #openProfile svg circle:first-child { fill: var(--mint); }
+  .setup-back:hover, #profileMenu button:active { background: var(--mint); }
+  .pause-scores small, #profileContent .profile-row b { color: var(--muted); }
+  #stay { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--link); }
+  :is(button,a,input):focus-visible { outline-color: var(--link); }
+  .profile-minor button+button::before { background: var(--line); }
+  #profileMenu button::after { border-color: var(--muted); }
+  .menu-actions { box-shadow: 0 12px 32px #0003; }
+}
+:root[data-appearance=midnight] .brand-icon { filter: grayscale(1) sepia(1) saturate(4) hue-rotate(175deg); }
+/* Set backdrop colors directly for browsers where ::backdrop does not inherit variables. */
+:root[data-appearance=midnight] dialog::backdrop { background: #0c1526b8; }
+:root[data-appearance=mono] dialog::backdrop { background: #151515b8; }
+:root[data-appearance=midnight] :is(#pausePanel,#awayPanel,#leavePanel)::backdrop { background: #10192a; }
+:root[data-appearance=mono] :is(#pausePanel,#awayPanel,#leavePanel)::backdrop { background: #252525; }
