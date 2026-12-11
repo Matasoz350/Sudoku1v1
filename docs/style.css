@@ -700,3 +700,160 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
     to { transform: translateY(0); }
   }
 }
+
+.appearance-picker {
+  border: 0;
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  min-inline-size: 0;
+}
+.appearance-picker legend { font-weight: 750; margin-bottom: 10px; }
+#profilePanel .appearance-picker label {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 11px;
+  min-height: 54px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised, #fffdf6);
+  cursor: pointer;
+}
+#profilePanel .appearance-picker label:has(:checked) { border-color: var(--link, var(--teal)); }
+#profilePanel .appearance-picker input { width: 18px; height: 18px; margin: 0; accent-color: var(--teal); }
+.appearance-preview {
+  width: 48px;
+  height: 30px;
+  border: 1px solid #87938f;
+  border-radius: 7px;
+  background: linear-gradient(120deg, #155f51 50%, #e1eee3 50%);
+}
+.appearance-preview[data-palette=midnight] { background: linear-gradient(120deg, #131c30 50%, #4f87ff 50%); }
+.appearance-preview[data-palette=mono] { background: linear-gradient(120deg, #171717 50%, #fff 50%); }
+
+:root[data-appearance=midnight] {
+  color-scheme: dark;
+  --forest: #10192a;
+  --teal: #2857b0;
+  --link: #9dc3ff;
+  --ink: #edf4ff;
+  --muted: #b7c8e4;
+  --line: #546b90;
+  --surface: #17233a;
+  --surface-raised: #1d2c47;
+  --mint: #24395a;
+  --sage: #304b77;
+  --hero: #1b3665;
+  --board: #182942;
+  --board-line: #5c7294;
+  --peer: #21395c;
+  --same: #294b79;
+  --selected: #3764a6;
+}
+:root[data-appearance=mono] {
+  --forest: #ececec;
+  --teal: #242424;
+  --link: #252525;
+  --ink: #1b1b1b;
+  --muted: #505050;
+  --line: #acacac;
+  --surface: #f7f7f7;
+  --surface-raised: #fff;
+  --mint: #e6e6e6;
+  --sage: #d3d3d3;
+  --hero: #353535;
+  --board: #fff;
+  --board-line: #a0a0a0;
+  --peer: #ededed;
+  --same: #d6d6d6;
+  --selected: #bcbcbc;
+}
+:root:is([data-appearance=midnight],[data-appearance=mono]) {
+  color: var(--ink);
+  body, body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) {
+    background: linear-gradient(145deg,var(--surface),var(--forest));
+  }
+  header, #race, #activityBanner, #profilePanel, .card, dialog { color: var(--ink); }
+  header #avatarLabel, #home #joinRoom label, .setup-back, .rules-link, #profilePanel #profileBack,
+  .board-stats small, #continueWait, .lesson small, .stat-metrics dt, .stat-metrics dd,
+  #profilePanel .stat-filters button:not([aria-pressed=true]), .seat small, .hint {
+    color: var(--muted);
+  }
+  header #activityBell, #pauseGame, #openCodeEntry, #challenge .rules-link,
+  .buttons .alt, #profilePanel button:not([aria-pressed=true]), .setup-choices span,
+  .challenge-tabs button[aria-pressed=false], #lobby .avatar, .roster-profile, .match-heading span,
+  #pausePanel .matchReturn, #result .matchReturn {
+    color: var(--ink);
+    background-color: var(--mint);
+    border-color: var(--line);
+  }
+  #profilePanel form:not([method]) button, #profilePanel .send-invite:not(:disabled),
+  #profilePanel .stat-filters button[aria-pressed=true], .menu-actions #create {
+    background: var(--teal);
+    color: white;
+  }
+  #profileMenu > :is(.profile-major,.profile-minor) button, .profile-minor,
+  #profilePanel .setup-heading, #profilePanel .sound-setting, .stat-metrics div {
+    background: var(--surface-raised);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  #profilePanel #profileBack { background: transparent; }
+  .card, #profilePanel, #rulesPanel, #result, #leavePanel, #pausePanel, #awayPanel, #playerCard,
+  #confirmSurrender, #activityBanner, .menu-actions {
+    background-color: var(--surface);
+    border-color: var(--line);
+  }
+  #profileContent .profile-row, #profilePanel .auth-tabs, #lobby .seat, #codePanel, .pause-scores > div,
+  #lobby .seat[data-state=ready], #profilePanel input, #codeInput, .match-history li {
+    background: var(--mint);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .menu-art, #lobby .lounge-head, .stat-record {
+    background: linear-gradient(145deg, var(--hero), #151922);
+    color: white;
+    box-shadow: none;
+  }
+  .menu-art :is(h1,em), #lobby .lounge-head .level { color: #fff; }
+  .menu-art #poster { box-shadow: 4px 6px 0 var(--sage); }
+  .menu-actions :is(#solo,#continueGame,#create) { box-shadow: 0 3px 0 var(--line); }
+  #race :is(#grid,#pad button), #poster, .lesson-grid {
+    background: var(--board);
+    color: var(--ink);
+  }
+  #race .tile:not(.given):not(.wrong):not(.blue-digit):not(.red-digit), #poster span { color: var(--ink); }
+  #race .tile, #poster span, .lesson-grid span { border-color: var(--board-line); }
+  #race .tile:nth-child(3n), #poster span:nth-child(3n) { border-right-color: var(--ink); }
+  #race .tile:nth-child(n+19):nth-child(-n+27), #race .tile:nth-child(n+46):nth-child(-n+54),
+  #poster span:nth-child(n+19):nth-child(-n+27), #poster span:nth-child(n+46):nth-child(-n+54) {
+    border-bottom-color: var(--ink);
+  }
+  #race .tile.peer, .lesson-grid .guide-peer { background-color: var(--peer); }
+  #race .tile.same { background-color: var(--same); }
+  #race .tile.selected, #poster span.accent, .lesson-grid .guide-target { background-color: var(--selected); color: var(--ink); }
+  #race #grid .tile.partner-selected:not(.selected):not(.wrong) { color: #282018; }
+  #race #grid .tile.partner-peer:not(.peer):not(.same):not(.wrong),
+  #race #grid .tile.partner-same:not(.same):not(.selected):not(.wrong) { color: #282018; }
+  #race .tools button { color: var(--ink); }
+  #race .tools button[aria-pressed=true] { background: var(--sage); color: var(--ink); }
+  #race #pad button { background: var(--sage); }
+  #race #grid { border-color: var(--board-line); }
+  #race:has(#rushScoreboard:not([hidden])) #grid { border-color: var(--rush-frame, #858d90); }
+  #profileStatus, #copied, #resumeStatus, #rematchStatus { color: var(--link); }
+  #race #surrender, #activityError { color: var(--danger, #8f292b); }
+}
+:root[data-appearance=midnight] {
+  --danger: #ffc0c8;
+  #race .tile.blue-digit:not(.wrong) { color: #a5c9ff; }
+  #race .tile.red-digit:not(.wrong) { color: #ffa9b7; }
+  #rushScoreboard .rush-blue, #rushTimer[data-color=blue] { color: #a5c9ff; }
+  #rushScoreboard .rush-red, #rushTimer[data-color=red] { color: #ffa9b7; }
+}
+:root[data-appearance=mono] {
+  .menu-icon, .mode-icon, .brand-icon { filter: grayscale(1); }
+}

@@ -239,7 +239,28 @@
       toggle.checked=localStorage.getItem('duel-sound')!=='off';
       toggle.onchange=()=>localStorage.setItem('duel-sound',toggle.checked?'on':'off');
       const label=el('label','Game sounds');label.className='sound-setting';label.append(toggle);
-      content.replaceChildren(label);
+      const appearance=el('fieldset');
+      appearance.className='appearance-picker';
+      appearance.append(el('legend','Appearance'));
+      for(const [id,name] of [['forest','Forest Green'],['midnight','Midnight Blue'],['mono','Black & White']]) {
+        const radio=el('input');
+        radio.type='radio';
+        radio.name='appearance';
+        radio.value=id;
+        radio.checked=(document.documentElement.dataset.appearance || 'forest')===id;
+        radio.onchange=()=>{
+          document.documentElement.dataset.appearance=id;
+          localStorage.setItem('duel-appearance',id);
+        };
+        const preview=el('span');
+        preview.className='appearance-preview';
+        preview.dataset.palette=id;
+        preview.setAttribute('aria-hidden','true');
+        const option=el('label');
+        option.append(radio,preview,el('span',name));
+        appearance.append(option);
+      }
+      content.replaceChildren(appearance,label);
       return;
     }
     if(['stats','friends','invites'].includes(page)) status.textContent='Loading…';
