@@ -14,11 +14,86 @@
     $('activityBadge').hidden=!count;
     $('activityBell').setAttribute('aria-label',count?'Activity, '+count+' pending':'Activity');
   }
+  const banner=$('activityBanner');
+  const accept=$('activityAccept'), decline=$('activityDecline');
+  let bannerToken, currentActivity, responding=false;
+  let pendingActivity=new Map();
+  function showActivityBanner() {
+    if(responding) return;
+    if(document.hidden || document.querySelector('dialog[open]')) {
+      banner.hidden=true;
+      return;
+    }
+    const next=pendingActivity.get(currentActivity?.id) || pendingActivity.values().next().value;
+    if(!next || next!==currentActivity) banner.hidden=true;
+    currentActivity=next;
+    if(!next || !banner.hidden) return;
+    $('activitySender').textContent=next.name;
+    $('activityMessage').textContent=next.room ? 'Invited you to '+next.mode : 'Sent you a friend request';
+    accept.textContent=next.room ? 'Join' : 'Accept';
+    $('activityError').textContent='';
+    banner.hidden=false;
+  }
+  function updateActivity(data) {
+    const items=[
+      ...data.invites.map(invite=>({...invite,id:'invite:'+invite.room})),
+      ...data.requests.map(request=>({...request,id:'request:'+request.code}))
+    ];
+    pendingActivity=new Map(items.map(item=>[item.id,item]));
+    badge(items.length);
+    // Keep the visible banner steady when the activity list refreshes.
+    if(currentActivity && pendingActivity.has(currentActivity.id))
+      currentActivity=pendingActivity.get(currentActivity.id);
+    showActivityBanner();
+  }
+  async function respond(approved) {
+    if(responding || !currentActivity) return;
+    const item=currentActivity, token=bannerToken;
+    const path=item.room ? 'dismiss' : approved ? 'accept' : 'remove';
+    const payload=item.room ? {room:item.room} : {code:item.code};
+    let joining=false;
+    responding=accept.disabled=decline.disabled=true;
+    $('activityError').textContent='';
+    try {
+      await api(path,payload,token);
+      if(token!==key()) return;
+      pendingActivity.delete(item.id);
+      badge(pendingActivity.size);
+      if(!banner.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const exit=banner.animate([{transform:'translateY(0)'},{transform:'translateY(calc(-100% - 5rem))'}],
+          {duration:220,easing:'ease-in',fill:'forwards'});
+        await exit.finished;
+        banner.hidden=true;
+        exit.cancel();
+      }
+      if(token!==key()) return;
+      pendingActivity.delete(item.id);
+      badge(pendingActivity.size);
+      banner.hidden=true;
+      currentActivity=undefined;
+      if(item.room && approved) {
+        joining=true;
+        location.search='?room='+encodeURIComponent(item.room);
+      }
+    } catch(error) {
+      if(token===key()) $('activityError').textContent=error.message;
+    } finally {
+      responding=accept.disabled=decline.disabled=false;
+      if(!joining) showActivityBanner();
+    }
+  }
+  accept.onclick=()=>respond(true);
+  decline.onclick=()=>respond(false);
+  const dialogs=new MutationObserver(showActivityBanner);
+  for(const dialog of document.querySelectorAll('dialog'))
+    dialogs.observe(dialog,{attributes:true,attributeFilter:['open']});
+  document.addEventListener('visibilitychange',showActivityBanner);
+
   async function refreshActivity(token) {
     const version=++activityRevision;
     const data=await api('activity',{},token);
     if(version!==activityRevision || token!==key()) return;
-    badge(data.requests.length+data.invites.length);
+    updateActivity(data);
     clearTimeout(expiry);
     if(data.invites.length) expiry=setTimeout(()=>refreshActivity(token).catch(()=>{}),Math.max(1,Math.min(...data.invites.map(i=>i.expires))-Date.now()+100));
     if(panel.open && me && section==='invites') await show('invites',null,0,data);
@@ -30,7 +105,13 @@
     if(stream){stream.onclose=null;stream.close();stream=null;}
     const token=key();
     $('activityBell').hidden=!token;
-    badge(0);
+    if(token!==bannerToken) {
+      bannerToken=token;
+      pendingActivity.clear();
+      currentActivity=undefined;
+      banner.hidden=true;
+      badge(0);
+    }
     if(!token || document.hidden) return;
     const url=new URL('/activity-stream',window.SUDOKU_SERVER || location.origin);
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
@@ -255,7 +336,7 @@
     } else if(page==='invites'){
       const {requests,invites}=activity || await api('activity');
       if(version!==revision)return;
-      badge(requests.length+invites.length);
+      updateActivity({requests,invites});
       elements.push(el('h3','Activity'),button('Refresh',()=>show(page)));
       if(!requests.length && !invites.length) elements.push(el('p','No pending friend requests or game invites.'));
       if(requests.length) elements.push(el('h3','Friend requests'));
