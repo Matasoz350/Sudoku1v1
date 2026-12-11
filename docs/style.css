@@ -878,7 +878,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 }
 :root[data-appearance=midnight] .brand-icon { filter: grayscale(1) sepia(1) saturate(4) hue-rotate(175deg); }
 /* Set backdrop colors directly for browsers where ::backdrop does not inherit variables. */
-:root[data-appearance=midnight] dialog::backdrop { background: #0c1526b8; }
+:root[data-appearance=midnight] :is(#result,#confirmSurrender,#rulesPanel,#profilePanel,#playerCard)::backdrop { background: #0c1526b8; }
 :root[data-appearance=mono] dialog::backdrop { background: #151515b8; }
 :root[data-appearance=midnight] :is(#pausePanel,#awayPanel,#leavePanel)::backdrop { background: #10192a; }
 :root[data-appearance=mono] :is(#pausePanel,#awayPanel,#leavePanel)::backdrop { background: #252525; }
@@ -892,6 +892,9 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   --selected: #c4ddff;
   color-scheme: light;
 }
-:root[data-appearance=midnight] #race #grid .tile:not(.given):not(.wrong):not(.red-digit) { color: #174eae; }
+:root[data-appearance=midnight] #race #grid .tile:not(.given):not(.wrong):not(.red-digit) { color: var(--teal); }
 :root[data-appearance=midnight] #race #grid .tile.red-digit:not(.wrong) { color: #a83247; }
 :root[data-appearance=midnight] #race #grid .notes { color: #415a7b; }
+
+:root[data-appearance=midnight] #result { box-shadow: 0 20px 80px #080f2140; }
+:root[data-appearance=midnight] #resultLevel { color: var(--link); }
