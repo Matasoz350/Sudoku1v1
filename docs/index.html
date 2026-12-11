@@ -1,9 +1,17 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#103e34"><link rel="apple-touch-icon" sizes="180x180" href="./icons/duel-180.png"><link rel="icon" type="image/png" href="./icons/duel-180.png"><meta name="apple-mobile-web-app-title" content="Sudoku Duel"><meta name="apple-mobile-web-app-capable" content="yes"><title>Sudoku Duel</title><script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#fffdf6"><link rel="apple-touch-icon" sizes="180x180" href="./icons/duel-180.png"><link rel="icon" type="image/png" href="./icons/duel-180.png"><meta name="apple-mobile-web-app-title" content="Sudoku Duel"><meta name="apple-mobile-web-app-capable" content="yes"><title>Sudoku Duel</title><script>
+  const themeColors = { forest: '#fffdf6', midnight: '#1d2c47', mono: '#ffffff' };
+  const root = document.documentElement;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  function syncStatusBar() {
+    themeMeta.content = themeColors[root.dataset.appearance] || themeColors.forest;
+  }
   try {
     const appearance = localStorage.getItem('duel-appearance');
     if (appearance === 'midnight' || appearance === 'mono') document.documentElement.dataset.appearance = appearance;
   } catch { /* Use the default theme if storage is unavailable. */ }
+  syncStatusBar();
+  new MutationObserver(syncStatusBar).observe(root, { attributes: true, attributeFilter: ['data-appearance'] });
 </script><link rel="stylesheet" href="style.css"><script defer src="config.js"></script><script defer src="sounds.js"></script><script defer src="game.js"></script><script defer src="lesson.js"></script><script defer src="profiles.js"></script></head>
 <body>
 <aside id="activityBanner" aria-label="Incoming activity" hidden>
