@@ -1,7 +1,7 @@
 (() => {
   if (/iPhone/.test(navigator.userAgent)) document.documentElement.classList.add('iphone');
   const panel=$('profilePanel'), content=$('profileContent'), status=$('profileStatus');
-  let me, section='stats', inviting=false, revision=0;
+  let me, section='stats', backClosesActivity=false, inviting=false, revision=0;
   const key=()=>localStorage.getItem('sudoku-login');
   async function api(path,data={},token=key()) {
     const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
@@ -99,6 +99,7 @@
   }
   async function open(inLobby,page=inLobby?'friends':'hub') {
     inviting=inLobby;
+    backClosesActivity=page==='invites';
     me=null;
     const ready=show(page);
     panel.scrollTop=0;
@@ -323,8 +324,13 @@
     } catch(error){if(version===cardVersion)info.textContent=error.message;}
   };
   $('playerCard').onclose=()=>{cardVersion++;};
-  $('profileBack').onclick=()=>section==='hub'?panel.close():run(()=>show('hub'));
-  panel.oncancel=e=>{if(section!=='hub'){e.preventDefault();run(()=>show('hub'));}};
+  const closesProfile=()=>section==='hub' || (section==='invites' && backClosesActivity);
+  $('profileBack').onclick=()=>closesProfile()?panel.close():run(()=>show('hub'));
+  panel.oncancel=e=>{
+    if(closesProfile()) return;
+    e.preventDefault();
+    run(()=>show('hub'));
+  };
   panel.onclose=()=>{stopLesson();revision++;content.replaceChildren();status.textContent='';};
   $('activityBell').onclick=()=>run(()=>open(false,'invites'));
   $('openProfile').onclick=()=>run(()=>open(false));
