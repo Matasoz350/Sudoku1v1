@@ -187,6 +187,9 @@ function playCoop(game, seat, action, now) {
   }
   return true;
 }
+// One second for the two-player entrance, then three countdown beats.
+const matchIntroMs = 4000;
+
 export function change(game, seat, action, now) {
   const p = game.players[seat];
   const round = game.round ?? 1;
@@ -225,13 +228,13 @@ export function change(game, seat, action, now) {
         next.players[slot].name = player.name;
         next.players[slot].ready = true;
       }
-      Object.assign(game, next, { round: round + 1, reason: null, start: now + 3000 });
+      Object.assign(game, next, { round: round + 1, reason: null, start: now + matchIntroMs });
     }
     return true;
   }
   if (action.type === 'ready' && !p.ready) {
     p.ready = true;
-    if (game.players.length === 2 && game.players.every(x => x.ready)) game.start = now + 3000;
+    if (game.players.length === 2 && game.players.every(x => x.ready)) game.start = now + matchIntroMs;
     return true;
   }
   if (!game.start || now < game.start || game.winner !== null) return false;
@@ -340,7 +343,7 @@ export function snapshot(game, seat, now) {
     players: game.players.map((p,i) => ({ seat:i, code:p.profile || null, name:p.name || 'Player '+(i+1), out:!!p.out, filled:p.filled }))
   };
   const board = game.coop ? game.coop.board.map((value,i) => value || me.board[i]) : me.board;
-  return { seat, coop: game.coop && { lastMove: game.coop.lastMove }, lobbyPlayers: !game.start && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, ...clock, opponentMistakes: other?.mistakes ?? 0, turnMs: rushTurnMs, deadline: clock ? clock.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
+  return { seat, coop: game.coop && { lastMove: game.coop.lastMove }, lobbyPlayers: !visible && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, ...clock, opponentMistakes: other?.mistakes ?? 0, turnMs: rushTurnMs, deadline: clock ? clock.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
     notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
     wrong: visible ? board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,

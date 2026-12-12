@@ -255,13 +255,29 @@ function paintBoard() {
       (value || (marks ? 'notes '+label.join(', ') : 'empty'))+(owner === 0 ? ', blue' : owner === 1 ? ', red' : '')+(state.wrong?.[i] ? ', incorrect' : '')+(i === partner ? ', selected by your partner' : ''));
   }
 }
+function countIn(remaining) {
+  const count = $('countIn');
+  const seconds = Math.ceil(remaining / 1000);
+  const label = seconds > 3 ? '' : seconds > 0 ? String(seconds) : 'Go!';
+  const message = seconds > 3 ? 'Get ready' : seconds > 0 ? 'Starting in '+seconds+'…' : 'Opening the board…';
+  if ($('wait').textContent !== message) $('wait').textContent = message;
+  if (count.textContent === label) return;
+  count.textContent = label;
+  if (label && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    count.animate([
+      { opacity: 0, transform: 'scale(1.45)' },
+      { opacity: 1, transform: 'scale(.91)', offset: .48 },
+      { transform: 'scale(1)' }
+    ], { duration: 390, easing: 'ease-out' });
+  }
+}
+
 function tick() {
   if (!state) return;
   const t = now();
   if (state.start && !state.board) {
-    const seconds = Math.ceil((state.start-t)/1000);
-    $('wait').textContent = seconds > 0 ? 'Starting in '+seconds+'…' : 'Opening the board…';
-    if (seconds <= 0 && Date.now() >= nextSync) { nextSync=Date.now()+750; send({type:'sync'}); }
+    countIn(state.start - t);
+    if (state.start <= t && Date.now() >= nextSync) { nextSync=Date.now()+750; send({type:'sync'}); }
   }
   if (!state.board) return;
   const frozen = state.pause?.at;
@@ -342,6 +358,8 @@ function showResult(s, total) {
     $('outcome').textContent = s.reason === 'solved' ? 'Puzzle solved together!' : 'Co-op session ended';
     $('resultTime').textContent = s.reason === 'solved' ? 'You filled all '+total+' open tiles together.' : 'A player left the room.';
   }
+  const won = s.coop ? s.reason === 'solved' : s.solo || s.winner === s.seat;
+  $('result').classList.toggle('victory', won);
   $('result').showModal();
 }
 function seatStatus(id, joined, ready) {
@@ -418,6 +436,22 @@ function render(s) {
   }
 
   state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
+  const starting = !!s.start && !s.board;
+  const lobby = $('lobby');
+  if (starting && $('countIn').hidden) {
+    for (const id of ['rulesPanel', 'playerCard']) {
+      if ($(id).open) $(id).close();
+    }
+    $('countIn').textContent = '';
+    // A reconnect joins the current beat instead of replaying the entrance.
+    lobby.style.setProperty('--intro-offset', Math.min(0, s.start - now() - 4000)+'ms');
+  }
+  $('countIn').hidden = !starting;
+  lobby.classList.toggle('starting', starting);
+  lobby.classList.toggle('team', !!s.coop);
+  lobby.classList.toggle('rush', !!s.shared);
+  lobby.classList.toggle('red-side', !!s.shared && s.seat === 1);
+
   $('friendInvite').hidden = !!s.start || s.solo;
   $('practiceBoard').hidden = !s.tournament || !s.practiceRound;
   $('lobbyRules').disabled = false;
@@ -500,13 +534,15 @@ function render(s) {
   }
   if (!s.board) {
     screen('lobby');
+    $('versus').textContent = s.coop ? '+' : 'VS';
     const self = s.lobbyPlayers?.[s.seat], rival = s.lobbyPlayers?.[1-s.seat];
     $('myName').textContent = self?.code ? self.name+' (you)' : 'You';
-    $('mySeat').parentElement.querySelector('.avatar').textContent = (self?.name || 'Y')[0].toUpperCase();
+    const initial = player => Array.from(player.name)[0].toUpperCase();
+    $('mySeat').parentElement.querySelector('.avatar').textContent = self?.code ? initial(self) : 'P'+(s.seat+1);
     $('opponentName').textContent = rival?.name || (s.joined ? 'Guest' : 'Open seat');
     const card = $('opponentCard');
-    card.querySelector('.avatar').textContent = rival ? rival.name[0].toUpperCase() : '…';
-    card.disabled = !rival?.code;
+    card.querySelector('.avatar').textContent = rival?.code ? initial(rival) : s.joined ? 'P'+(2-s.seat) : '…';
+    card.disabled = starting || !rival?.code;
     card.onclick = rival?.code ? () => showLobbyProfile(rival) : null;
     card.title = rival?.code ? 'View '+rival.name+'’s profile' : '';
     if (!s.shared && !s.coop) $('lobbyTitle').textContent = '1v1 Duel';
@@ -528,7 +564,9 @@ function render(s) {
     if (s.coop && selected >= 0 && s.winner === null && (!previous?.board || previous.round !== s.round || s.ack === 'join'))
       send({type:'select', index:selected});
     const total = s.clues.filter(n => !n).length;
-    $('mine').textContent = (s.filled + (s.coop ? s.otherFilled : 0))+' / '+total;
+    const filled = s.filled + (s.coop ? s.otherFilled : 0);
+    $('mine').textContent = filled+' / '+total;
+    $('race').style.setProperty('--progress', filled / total);
     $('theirs').textContent = (t ? Math.max(...t.players.filter(p=>!p.out).map(p=>p.filled)) : s.otherFilled)+' / '+total;
     if (document.hidden && s.tournament && s.winner === null) localStorage.setItem(awayKey(),String(s.round));
     const away = localStorage.getItem(awayKey()) === String(s.round);
@@ -559,6 +597,13 @@ function render(s) {
         {boxShadow:'inset 0 0 0 4px #a95c00', backgroundColor:'#ffdf9a', offset:0.6},
         {boxShadow:'inset 0 0 0 0 transparent'}
       ], 1250);
+    }
+    if (placed >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('grid').children[placed].animate([
+        { transform: 'scale(.84)' },
+        { transform: 'scale(1.08)', offset: .55 },
+        { transform: 'scale(1)' }
+      ], {duration: 235, easing: 'ease-out'});
     }
     const waveDuration = placed >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches
       ? completionWave(s, placed) : 0;
@@ -766,10 +811,6 @@ for (let i=0;i<81;i++) {
   cell.onanimationend = e => { if (e.animationName === 'tile-wave') cell.classList.remove('wave'); };
   cell.onfocus=()=>{ if (selected !== i) choose(i); };
   cell.onclick=()=>choose(i); $('grid').append(cell);
-  const art=document.createElement('span');
-  art.textContent='070000309050600000601000570000070050000508000020060000087000106000003020209000080'[i].replace('0','');
-  if ([11,21,40,60,70].includes(i)) art.className='accent';
-  $('poster').append(art);
 }
 for (let d=1;d<=9;d++) {
   const key=document.createElement('button'); key.textContent=d;

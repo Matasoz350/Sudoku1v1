@@ -6,8 +6,10 @@ test('two seats, synchronized start, individual cooldowns, private progress and 
   assert.equal(join(g,'a'),0); assert.equal(join(g,'b'),1);
   assert.equal(join(g,'c'),-1); assert.equal(join(g,'a'),0);
   change(g,0,{type:'ready'},100); change(g,1,{type:'ready'},200);
-  assert.equal(snapshot(g,0,3199).board,null);
-  let t=3200;
+  assert.equal(g.start,4200);
+  assert.equal(snapshot(g,0,4199).board,null);
+  assert.equal(snapshot(g,1,4199).lobbyPlayers.length,2);
+  let t=g.start;
   const i=g.clues.indexOf(0);
   const action=(seat,digit)=>change(g,seat,{type:'move',index:i,digit},t);
   const wrong=g.solution[i]%9+1;
@@ -58,7 +60,7 @@ test('rematch needs two distinct votes for the finished round',()=>{
   assert.equal(g.winner,0);
   assert.ok(change(g,1,vote,50));
   assert.equal(g.round,2); assert.equal(g.level,'Hard');
-  assert.equal(g.start,3050); assert.equal(g.winner,null);
+  assert.equal(g.start,4050); assert.equal(g.winner,null);
   assert.deepEqual(g.players.map(p=>p.key),['a','b']);
   assert.equal(change(g,0,{type:'surrender',round:1},4000),false);
 });
