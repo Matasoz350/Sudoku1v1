@@ -167,6 +167,8 @@ header #modeTitle { font:700 .93rem system-ui; letter-spacing:-.02em; }
 #home .poster-space { position:relative; height:100%; isolation:isolate; }
 #home #poster {
   width:68cqmin;
+  aspect-ratio:1;
+  margin:0;
   border:0;
   padding:3cqmin;
   grid-template:repeat(3,minmax(0,1fr)) / repeat(3,minmax(0,1fr));
