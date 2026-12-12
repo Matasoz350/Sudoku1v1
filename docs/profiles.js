@@ -96,7 +96,7 @@
     updateActivity(data);
     clearTimeout(expiry);
     if(data.invites.length) expiry=setTimeout(()=>refreshActivity(token).catch(()=>{}),Math.max(1,Math.min(...data.invites.map(i=>i.expires))-Date.now()+100));
-    if(panel.open && me && section==='invites') await show('invites',null,0,data);
+    if(panel.open && me && section==='invites') await show('invites',null,data);
   }
   function connectActivity() {
     refreshContinue();
@@ -188,15 +188,15 @@
     await ready;
   }
   function time(ms) {const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-  async function show(page,friend=null,offset=0,activity=null,level='') {
+  async function show(page,friend=null,activity=null) {
     const version=++revision;
     try {
-      await renderPage(version,page,friend,offset,activity,level);
+      await renderPage(version,page,friend,activity);
     } catch(error) {
       if(version===revision) status.textContent=error.message;
     }
   }
-  async function renderPage(version,page,friend,offset,activity,level) {
+  async function renderPage(version,page,friend,activity) {
     stopLesson();
     if(page!==section) panel.scrollTop=0;
     section=page;
@@ -265,44 +265,46 @@
     }
     if(['stats','friends','invites'].includes(page)) status.textContent='Loading…';
     if(page==='stats') {
-      const {stats,history}=await api('stats',{code:friend?.code,offset,level});
       const filters=el('div');
       filters.className='stat-filters';
       filters.setAttribute('role','group');
       filters.setAttribute('aria-label','Puzzle difficulty');
       for(const choice of ['', ...Array.from(document.querySelectorAll('#levelField input'),input=>input.value)]) {
-        const control=button(choice || 'All',async()=>{
-          await show(page,friend,0,null,choice);
-          content.querySelector('.stat-filters [aria-pressed=true]')?.focus({preventScroll:true});
-        });
-        control.setAttribute('aria-pressed',String(level===choice));
+        const control=el('button',choice || 'All');
+        control.type='button';
+        control.value=choice;
+        control.onclick=()=>loadStats(choice);
         filters.append(control);
       }
       const hero=el('div');
       hero.className='stat-record';
-      hero.append(el('span','Best solve time'),el('strong',stats.fastest==null?'—':time(stats.fastest)),
-        el('small',level || 'All difficulties'));
+      const best=el('strong'), difficulty=el('small');
+      hero.append(el('span','Best solve time'),best,difficulty);
       elements.push(el('h3',friend ? friend.name+'’s stats' : 'Your stats'),filters,hero);
+      const values=new Map();
       function metrics(title,entries) {
         const group=el('dl');
         group.className='stat-metrics';
-        for(const [label,value] of entries) {
-          const card=el('div');
-          card.append(el('dt',label),el('dd',String(value)));
+        for(const [label,read] of entries) {
+          const card=el('div'), value=el('dd');
+          values.set(value,read);
+          card.append(el('dt',label),value);
           group.append(card);
         }
         elements.push(el('h3',title),group);
       }
       metrics('Match record',[
-        ['Games played',stats.games],['Wins & solves',stats.victories],
-        ['Win rate',stats.games?Math.round(100*stats.victories/stats.games)+'%':'—'],['Mistake-free wins',stats.flawless]
+        ['Games played',s=>s.games],['Wins & solves',s=>s.victories],
+        ['Win rate',s=>s.games?Math.round(100*s.victories/s.games)+'%':'—'],['Mistake-free wins',s=>s.flawless]
       ]);
       metrics('Personal records',[
-        ['Average solve',stats.average==null?'—':time(stats.average)],['Tile Rush tiles',stats.claims],
-        ['Current win streak',stats.currentStreak],['Best win streak',stats.bestStreak],['Duel wins',stats.wins]
+        ['Average solve',s=>s.average==null?'—':time(s.average)],['Tile Rush tiles',s=>s.claims],
+        ['Current win streak',s=>s.currentStreak],['Best win streak',s=>s.bestStreak],['Duel wins',s=>s.wins]
       ]);
-      if(!friend){
-        elements.push(el('h3','Match history'));
+      const historyPanel=el('div');
+      if(!friend) elements.push(el('h3','Match history'),historyPanel);
+      function updateHistory(history,level,offset,games) {
+        const rows=[];
         if(history.length){
           const list=el('ol');
           list.className='match-history';
@@ -318,12 +320,42 @@
             item.append(details);
             list.append(item);
           }
-          elements.push(list);
+          rows.push(list);
         }
-        if(!history.length)elements.push(el('p','No recorded games yet.'));
-        if(offset)elements.push(button('Previous',()=>show(page,null,offset-20,null,level)));
-        if(offset+history.length<stats.games)elements.push(button('Next',()=>show(page,null,offset+20,null,level)));
+        if(!history.length)rows.push(el('p','No recorded games yet.'));
+        if(offset) rows.push(button('Previous',()=>loadStats(level,offset-20)));
+        if(offset+history.length<games) rows.push(button('Next',()=>loadStats(level,offset+20)));
+        historyPanel.replaceChildren(...rows);
       }
+
+      let request=0, displayedLevel='';
+      function selectLevel(level) {
+        for(const control of filters.children)
+          control.setAttribute('aria-pressed',String(control.value===level));
+      }
+      async function loadStats(level,offset=0) {
+        const current=++request;
+        selectLevel(level);
+        filters.setAttribute('aria-busy','true');
+        if(current>1) status.textContent='';
+        try {
+          const {stats,history}=await api('stats',{code:friend?.code,offset,level});
+          if(version!==revision || current!==request) return;
+          best.textContent=stats.fastest==null?'—':time(stats.fastest);
+          difficulty.textContent=level || 'All difficulties';
+          for(const [value,read] of values) value.textContent=read(stats);
+          if(!friend) updateHistory(history,level,offset,stats.games);
+          displayedLevel=level;
+        } catch(error) {
+          if(version!==revision || current!==request) return;
+          if(current===1) throw error;
+          selectLevel(displayedLevel);
+          status.textContent=error.message;
+        } finally {
+          if(current===request) filters.removeAttribute('aria-busy');
+        }
+      }
+      await loadStats('');
     } else if(page==='friends') {
       const friends=await api('friends',{room:inviting?room:null});
       if(version!==revision) return;
