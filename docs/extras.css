@@ -24,15 +24,42 @@
 .appearance-preview[data-palette=black]{background:linear-gradient(120deg,#000 50%,#555 50%)}
 .appearance-preview[data-palette=sunset]{background:linear-gradient(120deg,#ad4214 50%,#ffd39e 50%)}
 #challenge:not(:has(#challengeTabs[hidden])) .offlineButton{display:none}
-#home #dailyOpen,#playOptions{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink);background:var(--soft);border:none;border-radius:16px;min-height:44px;font-weight:720}
-#todayLabel{color:var(--quiet);font-size:.77rem}
+#playOptions{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink);background:var(--soft);border:none;border-radius:16px;min-height:44px;font-weight:720}
+header #dailyOpen { display:none }
+body:has(#home:not([hidden])) header #dailyOpen {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin-right:auto;
+  padding:6px 14px;
+  min-height:44px;
+  border:0;
+  border-radius:22px;
+  background:var(--panel);
+  box-shadow:var(--lift);
+  color:var(--ink);
+  text-align:left;
+  font-size:.84rem;
+  font-weight:720;
+  line-height:1.2;
+  white-space:nowrap;
+  flex:none;
+}
+#dailyOpen svg { color:var(--link) }
+#todayLabel { display:block; color:var(--quiet); font-size:.72rem; font-weight:550 }
+body:has(#home:not([hidden])) header #openProfile { min-width:0 }
+@media (max-width:370px) {
+  body:has(#home:not([hidden])) header { gap:7px }
+  body:has(#home:not([hidden])) header #openProfile { padding:4px }
+  header #avatarLabel { display:none }
+}
 @media (orientation:portrait) and (max-width:680px){
- #home.game-menu .menu-art{height:clamp(128px,calc(100svh - 495px - env(safe-area-inset-top)),350px)}
- #home.game-menu:has(#continueGame:not([hidden])) .menu-art{height:clamp(98px,calc(100svh - 560px - env(safe-area-inset-top)),310px)}
+ #home.game-menu .menu-art{height:clamp(128px,calc(100svh - 442px - env(safe-area-inset-top)),350px)}
+ #home.game-menu:has(#continueGame:not([hidden])) .menu-art{height:clamp(98px,calc(100svh - 507px - env(safe-area-inset-top)),310px)}
 }
 @media (orientation:landscape) and (max-height:540px){
  #home.game-menu .menu-actions{gap:5px}
- #home #dailyOpen,#home #openCodeEntry{min-height:36px}
+ #home #openCodeEntry{min-height:36px}
 }
 #race .board-top{gap:7px}
 #playOptions{min-width:36px;min-height:36px;border-radius:12px;letter-spacing:1px}
@@ -99,11 +126,9 @@
  #sheet[open],.rewardLine,.streak{animation:pop-in .36s var(--ease)}
  #result .xp progress{animation:fillBar .75s var(--ease);transform-origin:left}
  body,header,#profilePanel .setup-heading,.sound-setting{transition:background-color .25s,color .25s}
- body:has(#home:not([hidden])) .brand-icon{animation:launch .68s var(--ease)}
 }
 @keyframes sweep{to{background-position:-230%}}
 @keyframes fillBar{from{scale:0 1}}
-@keyframes launch{from{rotate:-30deg;scale:.35}65%{scale:1.12}}
 :root.still *,:root.still *::before,:root.still *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 #profilePanel .career button:has(.portrait){padding:6px;flex:1}
 .portrait{display:block;width:100%;height:auto;border-radius:50%}
@@ -116,3 +141,16 @@
  .launching:not(.still) body::after{content:'';position:fixed;inset:0;background:var(--paper) url('./icons/duel-180.png') no-repeat center / 82px;pointer-events:none;z-index:99;animation:splash .68s var(--ease) both}
 }
 @keyframes splash{0%{scale:1.15}55%{scale:1;opacity:1}100%{scale:1.25;opacity:0}}
+
+@media (orientation:landscape) and (any-pointer:coarse) {
+  #race:not([hidden]) { padding-top:8px }
+  #race .board-top h1 { white-space:normal; line-height:1.12; font-size:clamp(.9rem,2vw,1.05rem) }
+  #race .board-top { gap:clamp(8px,2.5vmin,16px) }
+  #race #rushScoreboard[hidden] ~ .board-stats {
+    padding-block:clamp(6px,2vmin,16px) clamp(10px,3vmin,22px);
+    margin-bottom:clamp(4px,1.4vmin,12px);
+  }
+  #race .tools { margin-bottom:clamp(4px,1.4vmin,12px) }
+  #race :is(#playOptions,#pauseGame) { min-width:40px; min-height:40px }
+  #race #rushScoreboard:not([hidden]) ~ .board-stats { padding-right:98px }
+}

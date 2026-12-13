@@ -52,7 +52,6 @@ html, body, body * {
 #codePanel { margin: 1rem 0; padding: 1rem; border-radius: 12px; background: #eef3eb; }
 #roomCode { display: inline-block; font: 700 clamp(1.2rem,5vw,1.7rem) monospace; letter-spacing: .05em; margin: 0 .7rem .25rem 0; }
 header a { display: inline-flex; align-items: center; gap: 10px; }
-.brand-icon { border-radius: 10px; }
 .lounge { border-top: 5px solid var(--teal); box-shadow: 0 16px 48px #17372c0c; }
 .lounge-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .lounge-head .level { background: #edf2e9; padding: 6px 10px; border-radius: 999px; }
@@ -75,7 +74,6 @@ header a { display: inline-flex; align-items: center; gap: 10px; }
 
 body:has(#race:not([hidden])) main { width: min(680px, calc(100% - 12px)); padding: .65rem 0 1rem; }
 body:has(#race:not([hidden])) header { width: min(680px, calc(100% - 20px)); height: 44px; }
-body:has(#race:not([hidden])) .brand-icon { width: 26px; height: 26px; }
 .board-top,.board-stats,.board-actions { display:flex; align-items:center; gap:12px; }
 .board-top h1 { margin:0 auto 0 0; font-size:1.05rem; font-weight:650; }
 .board-top time { font-size:1.05rem; }
@@ -288,7 +286,7 @@ body:has(#home:not([hidden])) main { padding:0; }
 #profilePanel details { font-size:.88rem; color:#425e54; }
 #profileStatus:not(:empty) { margin:0; padding:0 20px 16px; }
 
-#activityBell { position:relative; flex:none; margin-left:12px; margin-right:auto; width:36px; height:36px; display:grid; place-items:center; background:#e2ece4; border:0; border-radius:50%; color:var(--teal); }
+#activityBell { position:relative; flex:none; margin-left:0; margin-right:auto; width:36px; height:36px; display:grid; place-items:center; background:#e2ece4; border:0; border-radius:50%; color:var(--teal); }
 #activityBadge { position:absolute; top:1px; right:1px; width:10px; height:10px; border-radius:50%; background:#bc3043; box-shadow:0 0 0 2px #f6f4ec; }
 #profilePanel .send-invite { background:var(--teal); color:white; }
 #profilePanel .send-invite:disabled { background:#e3e5e2; color:#525a55; opacity:1; }
@@ -565,18 +563,12 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
     margin: 0;
     padding: 0;
   }
-  body:has(#race:not([hidden])) header {
-    align-self: start;
-    justify-self: end;
-    width: calc(100% - var(--board-column) - var(--play-gap));
-    height: 36px;
-    z-index: 1;
-  }
+  body:has(#race:not([hidden])) header { display: none; }
   #race:not([hidden]) {
     height: 100%;
     display: grid;
     grid-template-columns: var(--board-column) minmax(0, 1fr);
-    grid-template-rows: 36px auto auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-rows: 0 auto auto auto auto auto minmax(0, 1fr) auto;
     column-gap: var(--play-gap);
   }
   #race > * { grid-column: 2; }
@@ -610,7 +602,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
     margin: 0;
     padding: 3px 0;
     grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
-    gap: clamp(4px, 1vmin, 10px);
+    gap: clamp(7px, 1.8vmin, 12px);
   }
   #race #pad button { min-height: 0; font-size: clamp(1.25rem, 5vmin, 2.6rem); }
   #race .board-actions { grid-row: 8; margin: 0; }
@@ -838,7 +830,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   #rushScoreboard .rush-red, #rushTimer[data-color=red] { color: #ffa9b7; }
 }
 :root[data-appearance=mono] {
-  .mode-icon, .brand-icon { filter: grayscale(1); }
+  .mode-icon { filter: grayscale(1); }
 }
 
 :root:is([data-appearance=midnight],[data-appearance=mono],[data-appearance=purple],[data-appearance=black],[data-appearance=cherry],[data-appearance=sunset]) {
@@ -859,7 +851,6 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   #profileMenu button::after { border-color: var(--muted); }
   .menu-actions { box-shadow: 0 12px 32px #0003; }
 }
-:root[data-appearance=midnight] .brand-icon { filter: grayscale(1) sepia(1) saturate(4) hue-rotate(175deg); }
 /* Set backdrop colors directly for browsers where ::backdrop does not inherit variables. */
 :root[data-appearance=midnight] :is(#result,#confirmSurrender,#rulesPanel,#profilePanel,#playerCard)::backdrop { background: #0c1526b8; }
 :root[data-appearance=mono] dialog::backdrop { background: #151515b8; }

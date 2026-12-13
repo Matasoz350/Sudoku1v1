@@ -263,6 +263,14 @@ function audience(){
 }
 $('playOptions').onclick=()=>{
   const body=sheet('Game options');
+  if(matchMedia('(orientation:landscape) and (any-pointer:coarse)').matches){
+    if(!$('seriesScore').hidden)body.append(make('p',$('seriesScore').textContent));
+    const bell=$('activityBell');
+    if(!bell.hidden)body.append(action(bell.getAttribute('aria-label'),()=>{
+      $('sheet').close();
+      bell.click();
+    }));
+  }
   if((state.solo && !state.daily) || state.coop){
     body.append(action('Get a hint',()=>{
       const text=smartHint();$('sheet').close();showReaction({name:text,icon:''});

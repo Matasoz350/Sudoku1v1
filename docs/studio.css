@@ -62,9 +62,8 @@ body:has(:is(#challenge,#lobby):not([hidden])) header {
   height: clamp(56px,8svh,78px);
   gap: 12px;
 }
-header .brand-icon { display:block; border-radius: 12px; box-shadow: var(--lift); }
 body:has(#home:not([hidden])) header #activityBell {
-  margin-left:auto;
+  margin:0;
   color:var(--ink);
   background:var(--panel);
   box-shadow:var(--lift);
