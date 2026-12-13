@@ -758,7 +758,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   --same: #d6d6d6;
   --selected: #bcbcbc;
 }
-:root:is([data-appearance=midnight],[data-appearance=mono]) {
+:root:is([data-appearance=midnight],[data-appearance=mono],[data-appearance=purple],[data-appearance=black],[data-appearance=cherry],[data-appearance=sunset]) {
   color: var(--ink);
   body, body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) {
     background: linear-gradient(145deg,var(--surface),var(--forest));
@@ -841,7 +841,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   .mode-icon, .brand-icon { filter: grayscale(1); }
 }
 
-:root:is([data-appearance=midnight],[data-appearance=mono]) {
+:root:is([data-appearance=midnight],[data-appearance=mono],[data-appearance=purple],[data-appearance=black],[data-appearance=cherry],[data-appearance=sunset]) {
   header, #challenge .setup-heading, #profilePanel .setup-heading,
   .menu-actions :is(#solo,#continueGame,#create) { border-color: var(--line); }
   #challenge .card { border-top-color: var(--teal); }
@@ -879,7 +879,7 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 :root[data-appearance=midnight] #race #grid .tile.red-digit:not(.wrong) { color: #a83247; }
 :root[data-appearance=midnight] #race #grid .notes { color: #415a7b; }
 
-:root:is([data-appearance=midnight],[data-appearance=mono]) .lesson {
+:root:is([data-appearance=midnight],[data-appearance=mono],[data-appearance=purple],[data-appearance=black],[data-appearance=cherry],[data-appearance=sunset]) .lesson {
   .lesson-grid { border-color: var(--ink); }
   .lesson-grid span:nth-child(3n) { border-right-color: var(--ink); }
   .lesson-grid span:nth-child(n+19):nth-child(-n+27),

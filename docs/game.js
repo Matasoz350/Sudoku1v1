@@ -46,11 +46,15 @@ let joinedSlot;
 let continueRequested = !!room && sessionStorage.getItem('duel-continue') === location.search;
 sessionStorage.removeItem('duel-continue');
 let continuedPauseAt;
+function savedGame(){
+  const slot=resumeSlot(),offline=localStorage.getItem(slot+':local');
+  return (!navigator.onLine && offline)||localStorage.getItem(slot)||offline;
+}
 function refreshContinue() {
-  $('continueGame').hidden = !localStorage.getItem(resumeSlot());
+  $('continueGame').hidden = !savedGame();
 }
 $('continueGame').onclick = () => {
-  const saved = localStorage.getItem(resumeSlot());
+  const saved = savedGame();
   if (saved) {
     sessionStorage.setItem('duel-continue',saved);
     location.search = saved;
@@ -147,7 +151,7 @@ function edit(type, digit, tapped = false) {
   keypadTap = tapped;
   moveIndex = type === 'move' ? selected : -1;
   pending = ++sequence;
-  send({ type, index:selected, digit, id:pending });
+  send({ type, index:selected, digit, id:pending, clean:localStorage.getItem('duel-clean')!=='off' });
 }
 function move(digit, tapped = false) {
   if (!$('pad').children[digit-1].disabled) edit(pencil ? 'note' : 'move', digit, tapped);
@@ -159,6 +163,7 @@ function markCompletedDigits(board, wrong) {
   });
   for (let digit = 1; digit <= 9; digit++) {
     const key = $('pad').children[digit-1];
+    key.dataset.left=9-counts[digit];
     const complete = counts[digit] === 9;
     key.classList.toggle('complete', complete);
     key.setAttribute('aria-label', complete ? digit+' complete, all nine placed' : String(digit));
@@ -262,7 +267,7 @@ function countIn(remaining) {
   if ($('wait').textContent !== message) $('wait').textContent = message;
   if (count.textContent === label) return;
   count.textContent = label;
-  if (label && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (label && !reduced()) {
     count.animate([
       { opacity: 0, transform: 'scale(1.45)' },
       { opacity: 1, transform: 'scale(.91)', offset: .48 },
@@ -309,7 +314,7 @@ function tick() {
     const color = state.winner !== null || turn === null ? '' : turn === 0 ? 'blue' : 'red';
     if ((timer.dataset.color ?? '') !== color) {
       timer.dataset.color = color;
-      if (!document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!document.hidden && !reduced()) {
         const shadowColor = getComputedStyle($('grid')).borderTopColor;
         $('grid').animate([
           { boxShadow: '0 0 0 0 ' + shadowColor },
@@ -360,6 +365,7 @@ function showResult(s, total) {
   const won = s.coop ? s.reason === 'solved' : s.solo || s.winner === s.seat;
   $('result').classList.toggle('victory', won);
   $('result').showModal();
+  finishExtras(s,won);
 }
 function seatStatus(id, joined, ready) {
   const label = $(id);
@@ -379,6 +385,7 @@ function render(s) {
     }
   }
   if (!s.pause || s.pause.at !== continuedPauseAt) continuedPauseAt = undefined;
+  if((s.pause||s.winner!==null)&&$('sheet').open && $('sheetTitle').textContent==='Game options')$('sheet').close();
   $('continueWait').hidden = continuedPauseAt === undefined || s.solo;
   if (s.winner !== null || s.tournament?.out) forgetCurrentRoom();
   else if (!state || state.winner !== null || !state.start && s.start)
@@ -393,6 +400,7 @@ function render(s) {
     if ($('awayPanel').open) $('awayPanel').close();
   }
   const previous = state;
+  if(previous && previous.round!==s.round && $('sheet').open) $('sheet').close();
   if (s.shared && previous?.shared && previous.round === s.round && previous.board && !s.pause && s.winner === null) {
     const opponentMiss = s.shared.opponentMistakes > previous.shared.opponentMistakes;
     const noticeEnd = s.shared.deadline - s.shared.turnMs + 2000;
@@ -406,6 +414,7 @@ function render(s) {
   }
   if (pending && s.ack === pending && s.applied && s.round === previous?.round) {
     const incorrect = s.wrong[moveIndex] || (s.shared && s.mistakes > previous.mistakes);
+    if(editType==='move') vibrate(incorrect?[35,40,35]:12);
     if (editType === 'move' && (incorrect || !keypadTap)) boardAudio.play(incorrect ? 'incorrect' : 'correct');
     if (editType === 'erase') boardAudio.play('erase');
     if (editType === 'undo') boardAudio.play('tool');
@@ -422,7 +431,7 @@ function render(s) {
     if (pencil) togglePencil();
   }
   $('modeTitle').textContent = s.solo ? 'Solo' : '1 vs 1';
-  $('boardTitle').textContent = params.has('practice') ? 'Personal board' : s.solo ? 'Solo Sudoku' : 'Match board';
+  $('boardTitle').textContent = params.has('practice') ? 'Personal board' : s.daily ? 'Daily challenge' : params.has('offline') ? 'Offline solo' : s.solo ? 'Solo Sudoku' : 'Match board';
   $('opponentScore').hidden = s.solo || !!s.coop;
   if (s.coop) {
     $('modeTitle').textContent = $('lobbyTitle').textContent = $('boardTitle').textContent = 'Co-op Sudoku';
@@ -467,6 +476,7 @@ function render(s) {
     $('opponentLabel').textContent = s.seat === 0 ? 'Rival · Red' : 'Rival · Blue';
     $('undo').hidden = $('pencil').hidden = true;
   }
+  gameExtras(s);
   const t = s.tournament;
   if (t) {
     $('modeTitle').textContent = 'Tournament';
@@ -541,6 +551,14 @@ function render(s) {
     $('opponentName').textContent = rival?.name || (s.joined ? 'Guest' : 'Open seat');
     const card = $('opponentCard');
     card.querySelector('.avatar').textContent = rival?.code ? initial(rival) : s.joined ? 'P'+(2-s.seat) : '…';
+    for(const [seat,player] of [[$('mySeat'),self],[$('otherSeat'),rival]]) {
+      const icon=seat.parentElement.querySelector('.avatar');
+      icon.dataset.frame=player?.look?.frame || '';
+      if(player?.look) {
+        drawFace(icon,player.look.avatar);
+        seat.previousElementSibling.append(make('small',player.look.title));
+      }
+    }
     card.disabled = starting || !rival?.code;
     card.onclick = rival?.code ? () => showLobbyProfile(rival) : null;
     card.title = rival?.code ? 'View '+rival.name+'’s profile' : '';
@@ -565,6 +583,7 @@ function render(s) {
     const total = s.clues.filter(n => !n).length;
     const filled = s.filled + (s.coop ? s.otherFilled : 0);
     $('mine').textContent = filled+' / '+total;
+    if(previous && previous.filled!==s.filled && !reduced()) $('mine').animate([{scale:'1.14'},{scale:'1'}],250);
     $('race').style.setProperty('--progress', filled / total);
     $('theirs').textContent = (t ? Math.max(...t.players.filter(p=>!p.out).map(p=>p.filled)) : s.otherFilled)+' / '+total;
     if (document.hidden && s.tournament && s.winner === null) localStorage.setItem(awayKey(),String(s.round));
@@ -594,21 +613,21 @@ function render(s) {
         coopMove.index !== previous.coop?.lastMove?.index;
       placed = newMove ? coopMove.index : -1;
     }
-    if (placed >= 0 && coopMove?.seat === 1-s.seat) {
+    if (placed >= 0 && !reduced() && coopMove?.seat === 1-s.seat) {
       $('grid').children[placed].animate([
         {boxShadow:'inset 0 0 0 4px #a95c00', backgroundColor:'#ffdf9a'},
         {boxShadow:'inset 0 0 0 4px #a95c00', backgroundColor:'#ffdf9a', offset:0.6},
         {boxShadow:'inset 0 0 0 0 transparent'}
       ], 1250);
     }
-    if (placed >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (placed >= 0 && !reduced()) {
       $('grid').children[placed].animate([
         { transform: 'scale(.84)' },
         { transform: 'scale(1.08)', offset: .55 },
         { transform: 'scale(1)' }
       ], {duration: 235, easing: 'ease-out'});
     }
-    const waveDuration = placed >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    const waveDuration = placed >= 0 && !reduced()
       ? completionWave(s, placed) : 0;
     if (s.winner !== null) {
       if ($('confirmSurrender').open) $('confirmSurrender').close();
@@ -635,17 +654,18 @@ function connect() {
   const base = new URL(window.SUDOKU_SERVER || location.origin);
   base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
   base.pathname='/room/'+room;
-  joinedSlot = resumeSlot();
+  joinedSlot = resumeSlot()+(params.has('offline')?':local':params.has('daily')?':challenge':'');
   const slot = 'duel-player-'+room+(localStorage.getItem('sudoku-profile-code') || '');
   let key = localStorage.getItem(slot);
   if (!key) { key=crypto.randomUUID(); localStorage.setItem(slot,key); }
-  socket = new WebSocket(base);
+  socket = params.has('offline') && soloRequested ? localBoard() : new WebSocket(base);
   socket.onopen = () => {
     online = true; status('');
-    send({type:'join',key,id:'join',coop:params.has('coop') || undefined,token:localStorage.getItem('sudoku-login') || undefined,version:2,practice:params.has('practice') ? Number(params.get('practice')) : undefined,shared:params.has('shared'),tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
+    send({type:'join',key,id:'join',daily:params.has('daily')||undefined,coop:params.has('coop') || undefined,token:localStorage.getItem('sudoku-login') || undefined,version:2,practice:params.has('practice') ? Number(params.get('practice')) : undefined,shared:params.has('shared'),tournament:params.get('tournament'),solo:soloRequested,level:sessionStorage.getItem('duel-level'),create:sessionStorage.getItem('duel-create') === room});
   };
   socket.onmessage = event => {
     const message = JSON.parse(event.data);
+    if(message.type==='reaction') return showReaction(message);
     if (message.type !== 'partnerSelection') return render(message);
     if (state?.coop && state.board && state.round === message.round && state.winner === null) {
       state.coop.selection = message.index;
@@ -667,11 +687,11 @@ function connect() {
     clearTimeout(retry); retry=setTimeout(connect,2000);
   };
 }
-function createRoom(solo = false, tournament = '', shared = false, coop = false) {
+function createRoom(solo = false, tournament = '', shared = false, coop = false, extra='') {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const id = solo ? crypto.randomUUID() : Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
   if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',tournament ? setupChoice('startLevel') : setupChoice('difficulty'));
-  location.search='?room='+id+(solo ? '&solo=1' : shared ? '&shared=1' : coop ? '&coop=1' : tournament ? '&tournament='+tournament : '');
+  location.search='?room='+id+(solo ? '&solo=1'+(extra||(!navigator.onLine?'&offline=1':'')) : shared ? '&shared=1' : coop ? '&coop=1' : tournament ? '&tournament='+tournament : '');
 }
 function setupChoice(group) {
   return document.querySelector('#challenge input[name="'+group+'"]:checked').value;
@@ -751,7 +771,7 @@ $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
   if (state.solo) {
     sessionStorage.setItem('duel-level', state.level);
-    createRoom(true);
+    createRoom(true,'',false,false,params.has('offline')?'&offline=1':'');
   } else if (online && !state.rematch) send({type:'rematch'});
 };
 $('joinRoom').onsubmit = event => {
@@ -813,14 +833,14 @@ for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';
   cell.onanimationend = e => { if (e.animationName === 'tile-wave') cell.classList.remove('wave'); };
   cell.onfocus=()=>{ if (selected !== i) choose(i); };
-  cell.onclick=()=>choose(i); $('grid').append(cell);
+  cell.onclick=()=>{choose(i);if(heldDigit)move(heldDigit,true)}; $('grid').append(cell);
 }
 for (let d=1;d<=9;d++) {
   const key=document.createElement('button'); key.textContent=d;
-  key.onclick=()=>move(d, true); $('pad').append(key);
+  key.onclick=()=>tapDigit(d); $('pad').append(key);
 }
 document.addEventListener('keydown', e => {
-  if ($('awayPanel').open || $('profilePanel').open || $('race').hidden || !state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
+  if ($('sheet').open || $('awayPanel').open || $('profilePanel').open || $('race').hidden || !state?.board || state.pause || state.winner !== null || $('leavePanel').open || $('confirmSurrender').open || e.altKey) return;
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); edit('undo'); }
     return;
@@ -837,7 +857,7 @@ if (room) {
   $('wait').textContent='Connecting to the match…';
   if (location.hostname.endsWith('.github.io') && !window.SUDOKU_SERVER)
     status('Multiplayer setup is incomplete. Set the Worker URL in docs/config.js.');
-  else connect();
+  else window.addEventListener("DOMContentLoaded",connect,{once:true});
 }
 if (!room && ['duel','shared','tournament','coop'].includes(params.get('setup'))) {
   openSetup(false);

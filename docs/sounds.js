@@ -80,5 +80,6 @@ const boardAudio = (() => {
         break;
     }
   }
-  return { unlock, play, playWave };
+  function music(hz){if(context?.state==="running")tone(hz,hz,2.1,.035,context.currentTime);}
+  return { unlock, play, playWave, music };
 })();

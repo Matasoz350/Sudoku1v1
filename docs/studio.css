@@ -559,7 +559,7 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   #home .poster-space { animation:arrive .6s var(--ease) backwards; }
   #home #poster { animation:hover-block 5s ease-in-out infinite; }
   /* Sweep diagonally from the 2 to the 8. */
-  #home #poster span { animation:tile-wave 3.8s ease-in-out infinite; }
+  #home #poster span { animation:poster-wave 3.8s ease-in-out infinite; }
   #home #poster span:is(:nth-child(2),:nth-child(4)) { animation-delay:.16s; }
   #home #poster span:is(:nth-child(3),:nth-child(5),:nth-child(7)) { animation-delay:.32s; }
   #home #poster span:is(:nth-child(6),:nth-child(8)) { animation-delay:.48s; }
@@ -609,7 +609,7 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   50% { translate:0 -3.2cqmin; rotate:3deg; }
 }
 /* Keep each moving face and its solid edge inside its own grid slot. */
-@keyframes tile-wave {
+@keyframes poster-wave {
   0%,36%,100% { translate:0; scale:1; }
   12% { translate:0 .9cqmin; scale:.88; }
   24% { translate:0 -.65cqmin; scale:.92; }

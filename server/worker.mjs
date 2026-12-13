@@ -1,6 +1,6 @@
 import { directory, records } from './profiles.mjs';
 export { PlayerDirectory } from './profiles.mjs';
-import { practiceSeed, personalGame, newSharedBoard, newCoopBoard, newRace, join, change, snapshot } from './race.mjs';
+import { dailyRace, practiceSeed, personalGame, newSharedBoard, newCoopBoard, newRace, join, change, snapshot } from './race.mjs';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export default {
@@ -43,6 +43,7 @@ export class RaceRoom {
     if (!action || typeof action !== 'object') return ws.close(1008, 'Invalid message');
     await this.ctx.blockConcurrencyWhile(async () => {
       const selection = ws.deserializeAttachment();
+      if(selection?.watch) return;
       if (action.type === 'select') {
         if (!selection?.coop || action.round !== selection.round ||
             !Number.isInteger(action.index) || action.index < 0 || action.index > 80 ||
@@ -56,6 +57,12 @@ export class RaceRoom {
         return;
       }
       let game = await this.ctx.storage.get('race');
+      if(action.type==='watch'){
+        if(selection || !game?.ticket || game.ticket!==action.ticket || game.winner!==null)
+          return ws.close(1008,'Spectating unavailable');
+        ws.serializeAttachment({watch:true});
+        return this.watch(ws,game,Date.now());
+      }
       // Store tournament boards separately so thirteen undo histories fit comfortably.
       if (game?.playerCount) {
         const keys = Array.from({length: game.playerCount}, (_,i) => 'player:'+i);
@@ -88,6 +95,7 @@ export class RaceRoom {
       const priorRound = game?.round;
       let seat = ws.deserializeAttachment()?.seat;
       const now = Date.now();
+      const before=game?.players[seat]?.board?.slice();
       if (seat === undefined) {
         if (action.type !== 'join' || typeof action.key !== 'string' || !uuid.test(action.key))
           return ws.close(1008, 'Invalid player');
@@ -101,6 +109,7 @@ export class RaceRoom {
           else if (!tournament && !action.solo && action.shared === true) game.shared = newSharedBoard();
           if (tournament) game.tournament = { format: action.tournament, qualified: [] };
           if (!tournament && action.solo === true) {
+            if(action.daily===true) game=dailyRace(now);
             game.solo = true;
             game.start = now;
           }
@@ -121,12 +130,39 @@ export class RaceRoom {
         if(profile && game.winner===null){
           player.profile=profile.code;
           player.name = profile.name;
+          player.look = profile.look;
         }
         ws.serializeAttachment({ seat, version: action.version === 2 ? 2 : 1 });
+      } else if(action.type==='react'){
+        if(game.solo || action.round!==(game.round??1) || !['👏','🤝','🔥','😮','👍'].includes(action.icon) || now-(attachment.reactAt||0)<2500) return;
+        ws.serializeAttachment({...attachment,reactAt:now});
+        for(const peer of this.ctx.getWebSockets()) if(peer.readyState===1 && peer.deserializeAttachment()?.seat!==undefined)
+          peer.send(JSON.stringify({type:'reaction',icon:action.icon,name:game.players[seat].name||'Player '+(seat+1)}));
+        return;
+      } else if(action.type==='audience'){
+        if(game.solo || game.tournament || game.winner!==null || action.round!==(game.round??1)) return;
+        game.players[seat].allowWatch=action.enabled===true;
+        game.ticket=game.players.length===2 && game.players.every(p=>p.allowWatch) ? game.ticket||crypto.randomUUID() : null;
       } else if (action.type === 'sync') {
         return ws.send(JSON.stringify({ ...this.view(ws, game, seat, now), ack: action.id }));
       } else if (!change(game, seat, action, now)) {
         return ws.send(JSON.stringify({ ...this.view(ws, game, seat, now), ack: action.id }));
+      }
+      if(!game.tournament){
+        if(priorRound && priorRound!==game.round){ game.replay=[];game.truncated=false;game.ticket=null; }
+        if(!finishedBefore && game.winner!=null && !game.solo && !game.coop && game.winner>=0){
+          game.series??=[0,0];
+          game.series[game.winner]++;
+        }
+        if(before && ['move','erase','undo'].includes(action.type)){
+          const board=game.players[seat].board;
+          const i=board.findIndex((v,i)=>v!==before[i]);
+          if(i>=0 && (!game.coop || game.solution[i]===board[i])){
+            game.replay??=[];
+            if(game.replay.length<1024) game.replay.push([Math.max(0,now-game.start),seat,i,board[i],game.solution[i]===board[i]]);
+            else game.truncated=true;
+          }
+        }
       }
       const rows={race:game};
       if (game.tournament) {
@@ -145,6 +181,11 @@ export class RaceRoom {
         });
       } else await this.ctx.storage.put(rows);
       for (const peer of this.ctx.getWebSockets()) {
+        if(peer.readyState===1 && peer.deserializeAttachment()?.watch){
+          if(!game.ticket) peer.close(1000,'Watching ended');
+          else this.watch(peer,game,now);
+          continue;
+        }
         const slot = peer.deserializeAttachment()?.seat;
         if (slot !== undefined && peer.readyState === 1) peer.send(JSON.stringify({ ...this.view(peer, game, slot, now), applied: peer === ws && action.id !== undefined, ack: peer === ws ? action.id : undefined }));
       }
@@ -158,8 +199,20 @@ export class RaceRoom {
       await this.ctx.storage.delete(key);
     }
   }
+  watch(ws,game,now) {
+    const visible=game.start && now>=game.start && !game.pause;
+    ws.send(JSON.stringify({type:'spectate',ended:game.winner!==null,paused:!!game.pause,
+      players:game.players.map((p,i)=>({name:p.name||'Player '+(i+1),filled:p.filled,
+        board:visible ? game.coop?.board || p.board : null}))}));
+  }
   view(ws, game, seat, now) {
     const view = snapshot(game, seat, now);
+    if(!game.tournament){
+      view.audience=!!game.players[seat].allowWatch;
+      view.ticket=game.ticket;
+      view.series=game.series;
+      if(game.winner!==null && !game.truncated) view.replay=game.replay;
+    }
     if (view.coop && view.board) {
       const current = ws.deserializeAttachment();
       if (!current.coop || current.round !== view.round)
@@ -180,7 +233,7 @@ export class RaceRoom {
   async webSocketClose(ws, code) {
     if (ws.readyState < 2) ws.close(code === 1006 ? 1000 : code);
     const player = ws.deserializeAttachment();
-    if (!player) return;
+    if (!player || player.watch) return;
     await this.ctx.blockConcurrencyWhile(async () => {
       const connected = this.ctx.getWebSockets().filter(peer => peer !== ws && peer.readyState === 1);
       const key = player.practice || 'race';

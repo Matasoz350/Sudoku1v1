@@ -1,4 +1,5 @@
 const schema = [
+  'CREATE TABLE IF NOT EXISTS looks(player TEXT PRIMARY KEY, avatar TEXT, frame TEXT, title TEXT)',
   'CREATE TABLE IF NOT EXISTS passwords(code TEXT PRIMARY KEY, username TEXT COLLATE NOCASE UNIQUE, salt TEXT, verifier TEXT)',
   'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, code TEXT, expires INTEGER)',
   'CREATE TABLE IF NOT EXISTS auth_limits(bucket TEXT PRIMARY KEY, attempts INTEGER, until INTEGER)',
@@ -7,6 +8,7 @@ const schema = [
   'CREATE INDEX IF NOT EXISTS links_b ON links(b)',
   'CREATE TABLE IF NOT EXISTS invites(recipient TEXT, room TEXT, sender TEXT, mode TEXT, expires INTEGER, PRIMARY KEY(recipient,room))',
   'CREATE TABLE IF NOT EXISTS results(player TEXT, match TEXT, ended INTEGER, mode TEXT, level TEXT, outcome TEXT, tiles INTEGER, mistakes INTEGER, solve INTEGER, place INTEGER, PRIMARY KEY(player,match))',
+  'CREATE INDEX IF NOT EXISTS by_match ON results(match,player)',
   'CREATE INDEX IF NOT EXISTS result_time ON results(player,ended DESC)'
 ];
 export function directory(env) {
@@ -32,7 +34,36 @@ export class PlayerDirectory {
     for(const stmt of schema) this.sql.exec(stmt);
   }
   rows(query,...args) { return [...this.sql.exec(query,...args)]; }
+  progress(id,exclude='') {
+    const rows=this.rows('SELECT match,ended,outcome,mode,level,mistakes,solve FROM results WHERE player=? AND match<>? ORDER BY ended,match',id,exclude);
+    const badges=new Set(), days=new Set(), best={};
+    let xp=0,run=0,coop=0;
+    for(const r of rows){
+      const win=['Won','Solved'].includes(r.outcome);
+      if(r.mode==='1v1 Duel') run=win?run+1:0;
+      if(!win) continue;
+      xp+=100+(r.mistakes===0?20:0)+(r.mode==='Daily'?30:0);
+      if(!r.mistakes) badges.add('Flawless');
+      if(r.solve!=null && r.solve<180000) badges.add('Speed Demon');
+      if(run>=5) badges.add('Unstoppable');
+      if(r.level==='Extreme' && r.solve!=null) badges.add('Mastermind');
+      if(r.mode==='Co-op' && ++coop>=10) badges.add('Perfect Team');
+      if(r.mode==='Tournament') badges.add('Champion');
+      const key=r.mode+':'+r.level;
+      if(r.solve!=null) best[key]=Math.min(best[key]??Infinity,r.solve);
+      days.add(Math.floor(r.ended/86400000));
+    }
+    let day=Math.floor(Date.now()/86400000),streak=0;
+    if(!days.has(day)) day--;
+    while(days.has(day--)) streak++;
+    return {xp,level:1+Math.floor(xp/500),badges:[...badges],best,streak};
+  }
   async webSocketMessage(ws, message) {
+    if(message==='playing'||message==='available'){
+      const id=ws.deserializeAttachment();
+      if(typeof id==='string'||id?.code) ws.serializeAttachment({code:id.code||id,playing:message==='playing'});
+      return;
+    }
     if(typeof message!=='string' || !/^[a-f0-9]{64}$/.test(message) || ws.deserializeAttachment()) return ws.close(1008,'Invalid session');
     const identity=await this.fetch(new Request('https://internal/identity',{
       method:'POST',headers:{Authorization:'Bearer '+message},body:'{}'
@@ -44,7 +75,7 @@ export class PlayerDirectory {
   webSocketClose(ws,code) { if(ws.readyState<2) ws.close(code===1006?1000:code); }
   notify(...codes) {
     for(const ws of this.ctx.getWebSockets?.() || []) {
-      if(ws.readyState===1 && codes.includes(ws.deserializeAttachment())) {
+      if(ws.readyState===1 && codes.includes(ws.deserializeAttachment()?.code || ws.deserializeAttachment())) {
         try { ws.send('refresh'); } catch { /* The browser disconnected. */ }
       }
     }
@@ -97,8 +128,36 @@ export class PlayerDirectory {
     }
     if(!me) return Response.json({error:'Please sign in again.'},{status:401});
     if(path==='/api/logout'){this.sql.exec('DELETE FROM sessions WHERE token=?',credential);return Response.json(true);}
+    me.look=this.rows('SELECT avatar,frame,title FROM looks WHERE player=?',me.code)[0];
     if(path==='/identity' || path==='/api/me') return Response.json(me);
     const id=me.code;
+    if(path==='/api/progress'){
+      const progress=this.progress(id);
+      const result=this.rows('SELECT * FROM results WHERE player=? AND ended=?',id,Number(data.ended)||0)[0];
+      if(result){
+        const prior=this.progress(id,result.match);
+        const best=prior.best[result.mode+':'+result.level];
+        progress.reward={xp:progress.xp-prior.xp,badges:progress.badges.filter(b=>!prior.badges.includes(b)),record:result.solve!=null && best!=null && result.solve<best};
+      }
+      return Response.json(progress);
+    }
+    if(path==='/api/look'){
+      const {avatar,frame,title}=data;
+      const progress=this.progress(id);
+      if(!['fox','owl','cat','panda','orbit','pilot'].includes(avatar) ||
+         !['Plain','Copper','Silver','Gold'].slice(0,progress.level).includes(frame) ||
+         !['Player',...progress.badges].includes(title)) return fail('Choose an unlocked style.');
+      this.sql.exec('INSERT OR REPLACE INTO looks VALUES(?,?,?,?)',id,avatar,frame,title);
+      return Response.json({avatar,frame,title});
+    }
+    if(path==='/api/daily'){
+      const day=new Date().toISOString().slice(0,10);
+      const calendar=this.rows("SELECT substr(match,7) AS day,mistakes FROM results WHERE player=? AND mode='Daily' ORDER BY ended DESC LIMIT 62",id);
+      const leaders=this.rows(`SELECT p.name,r.solve,r.mistakes,r.player=? AS self FROM results r JOIN profiles p ON p.code=r.player
+        WHERE r.match=? AND (r.player=? OR EXISTS(SELECT 1 FROM links WHERE accepted=1 AND ((a=? AND b=r.player) OR (b=? AND a=r.player))))
+        ORDER BY solve,mistakes`,id,'daily:'+day,id,id,id);
+      return Response.json({calendar,leaders,day});
+    }
     let peer=String(data.code || '').trim().toUpperCase();
     if(path==='/api/request' && typeof data.identifier==='string'){
       const identifier=data.identifier.trim();
@@ -109,6 +168,11 @@ export class PlayerDirectory {
     }
     const [a,b]=[id,peer].sort();
     const link=this.rows('SELECT * FROM links WHERE a=? AND b=?',a,b)[0];
+    if(path==='/api/versus'){
+      if(!link?.accepted) return fail('Friends only.');
+      return Response.json(this.rows(`SELECT r.ended,r.level,r.mode,r.outcome,r.solve,o.solve AS theirs FROM results r
+        JOIN results o ON r.match=o.match WHERE r.player=? AND o.player=? AND r.mode IN ('1v1 Duel','Tile Rush') ORDER BY r.ended DESC`,id,peer));
+    }
     if(path==='/api/request') {
       if(id===peer) return fail('That is your own profile.');
       if(!this.rows('SELECT code FROM profiles WHERE code=?',peer).length) return fail('Check the friend code.');
@@ -120,7 +184,14 @@ export class PlayerDirectory {
       this.sql.exec('DELETE FROM links WHERE a=? AND b=?',a,b);
       this.sql.exec('DELETE FROM invites WHERE (recipient=? AND sender=?) OR (recipient=? AND sender=?)',a,b,b,a);
     } else if(path==='/api/friends') {
-      return Response.json(this.rows('SELECT p.code,p.name,l.accepted,l.sender,EXISTS(SELECT 1 FROM invites i WHERE i.recipient=p.code AND i.sender=? AND i.room=? AND i.expires>?) AS sent FROM links l JOIN profiles p ON p.code=CASE WHEN l.a=? THEN l.b ELSE l.a END WHERE l.a=? OR l.b=? ORDER BY p.name',id,String(data.room||''),Date.now(),id,id,id));
+      const active=new Map();
+      for(const ws of this.ctx.getWebSockets?.()||[]){
+        const value=ws.deserializeAttachment();
+        if(ws.readyState===1 && value) active.set(value.code||value,value.playing?'Playing':'Online');
+      }
+      const friends=this.rows('SELECT p.code,p.name,l.accepted,l.sender,EXISTS(SELECT 1 FROM invites i WHERE i.recipient=p.code AND i.sender=? AND i.room=? AND i.expires>?) AS sent FROM links l JOIN profiles p ON p.code=CASE WHEN l.a=? THEN l.b ELSE l.a END WHERE l.a=? OR l.b=? ORDER BY p.name',id,String(data.room||''),Date.now(),id,id,id);
+      for(const f of friends) if(f.accepted) f.presence=active.get(f.code)||'Offline';
+      return Response.json(friends);
     } else if(path==='/api/invite') {
       if(!link?.accepted || !/^[A-HJ-NP-Z2-9]{8}$/.test(data.room)) return fail('Choose a friend and an open room.');
       const room=this.env.ROOMS.get(this.env.ROOMS.idFromName(data.room));
@@ -178,10 +249,10 @@ export function records(game,room) {
     const rank=t?.results?.findIndex(row=>row.seat===seat);
     const row=t?.results?.[rank];
     const total=game.clues.filter(n=>!n).length;
-    const mode=t?'Tournament':game.solo?'Solo':game.shared?'Tile Rush':game.coop?'Co-op':'1v1 Duel';
+    const mode=game.daily?'Daily':t?'Tournament':game.solo?'Solo':game.shared?'Tile Rush':game.coop?'Co-op':'1v1 Duel';
     const won=game.winner===seat;
     const outcome=(game.solo||game.coop)?'Solved':won?'Won':game.winner===-1?'Draw':t?'Eliminated':'Lost';
     const solved=!game.shared && (row ? row.elapsed!=null : game.coop ? game.reason==='solved' : p.filled===total);
-    return [[p.profile,room+':'+(t?'tournament':round),game.end,mode,p.roundLevel||game.level,outcome,row?.filled??p.filled,row?.mistakes??(p.mistakes+p.penalties*3),solved?(row?.elapsed??game.end-game.start):null,rank>=0?rank+1:null]];
+    return [[p.profile,game.daily?'daily:'+game.daily:room+':'+(t?'tournament':round),game.end,mode,p.roundLevel||game.level,outcome,row?.filled??p.filled,row?.mistakes??(p.mistakes+p.penalties*3),solved?(row?.elapsed??game.end-game.start):null,rank>=0?rank+1:null]];
   });
 }

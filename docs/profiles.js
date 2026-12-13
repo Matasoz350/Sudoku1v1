@@ -9,6 +9,7 @@
     if(!response.ok) throw new Error(result.error||'Please try again.');
     return result;
   }
+  window.playerAPI=api;
   let stream,retry,expiry,activityRevision=0;
   function badge(count) {
     $('activityBadge').hidden=!count;
@@ -59,7 +60,7 @@
       if(token!==key()) return;
       pendingActivity.delete(item.id);
       badge(pendingActivity.size);
-      if(!banner.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if(!banner.hidden && !reduced()) {
         const exit=banner.animate([{transform:'translateY(0)'},{transform:'translateY(calc(-100% - 5rem))'}],
           {duration:220,easing:'ease-in',fill:'forwards'});
         await exit.finished;
@@ -98,7 +99,9 @@
     if(data.invites.length) expiry=setTimeout(()=>refreshActivity(token).catch(()=>{}),Math.max(1,Math.min(...data.invites.map(i=>i.expires))-Date.now()+100));
     if(panel.open && me && section==='invites') await show('invites',null,data);
   }
+  let presenceSignal;
   function connectActivity() {
+    presenceSignal?.abort();presenceSignal=new AbortController();
     refreshContinue();
     activityRevision++;
     clearTimeout(retry);clearTimeout(expiry);
@@ -117,7 +120,8 @@
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
     const ws=stream=new WebSocket(url);
     ws.onopen=()=>ws.send(token);
-    ws.onmessage=()=>refreshActivity(token).catch(()=>{});
+    ws.onmessage=()=>{ws.send(state?.board && state.winner===null?'playing':'available');refreshActivity(token).catch(()=>{});};
+    document.addEventListener('presence',()=>{if(ws.readyState===1) ws.send(state?.board && state.winner===null?'playing':'available')},{signal:presenceSignal.signal});
     ws.onclose=e=>{if(e.code!==1008 && token===key() && !document.hidden)retry=setTimeout(connectActivity,5000);};
   }
   document.addEventListener('visibilitychange',connectActivity);
@@ -157,12 +161,13 @@
     const token=key();
     const cached=localStorage.getItem('sudoku-profile-name');
     avatar(token && cached);
+    if(!token)setFace();
     if(!token || room) return;
     try {
       const account=await api('me',{},token);
       if(key()!==token) return;
       localStorage.setItem('sudoku-profile-name',account.name);
-      avatar(account.name);
+      avatar(account.name);setFace(account.look);
     } catch(error) {
       if(key()===token && error.message==='Please sign in again.') clearLogin();
     }
@@ -193,21 +198,24 @@
     try {
       await renderPage(version,page,friend,activity);
     } catch(error) {
-      if(version===revision) status.textContent=error.message;
+      if(version===revision){content.querySelector('.skeleton')?.remove();status.textContent=error.message;}
     }
   }
   async function renderPage(version,page,friend,activity) {
     stopLesson();
-    if(page!==section) panel.scrollTop=0;
+    if(page!==section) {
+      panel.scrollTop=0;
+      if(!reduced()) content.animate([{translate:page==='hub'?'-14px':'14px'},{translate:'0px'}],220);
+    }
     section=page;
     const elements=[];
-    const protectedPage=['account','stats','friends','invites'].includes(page);
+    const protectedPage=['account','stats','friends','invites','career'].includes(page);
     const token=key();
     content.replaceChildren();
     $('profileMenu').hidden=page!=='hub';
     $('profileGuest').hidden=true;
     $('profileMember').hidden=true;
-    $('profileTitle').textContent=({hub:me?.name || (token && localStorage.getItem('sudoku-profile-name')) || 'Profile',stats:'Statistics',friends:'Friends',invites:'Activity',account:'Account',settings:'Settings',guide:'How to play'})[page];
+    $('profileTitle').textContent=({hub:me?.name || (token && localStorage.getItem('sudoku-profile-name')) || 'Profile',career:'Player rewards',stats:'Statistics',friends:'Friends',invites:'Activity',account:'Account',settings:'Settings',guide:'How to play'})[page];
     status.textContent='';
     if(!me && token && (protectedPage || page==='hub')) {
       if(protectedPage) status.textContent='Loading…';
@@ -215,7 +223,7 @@
         const account=await api('me',{},token);
         if(version!==revision || token!==key()) return;
         me=account;
-        avatar(me.name);
+        avatar(me.name);setFace(me.look);
         if(page==='hub') $('profileTitle').textContent=me.name;
       } catch(error) {
         if(version!==revision || token!==key()) return;
@@ -229,6 +237,12 @@
     $('profileGuest').hidden=!authNeeded;
     $('profileMember').hidden=authNeeded || page==='hub';
     if(authNeeded || page==='hub') return;
+    if(['stats','friends','invites','career'].includes(page)) content.replaceChildren(make('div','','skeleton'));
+    if(page==='career'){
+      const data=await api('progress');
+      if(version===revision) career(content,data,me,api);
+      return;
+    }
     if(page==='guide') {
       content.replaceChildren();
       startLesson(content,()=>show('hub'));
@@ -242,7 +256,7 @@
       const appearance=el('fieldset');
       appearance.className='appearance-picker';
       appearance.append(el('legend','Appearance'));
-      for(const [id,name] of [['forest','Forest Green'],['midnight','Midnight Blue'],['mono','Black & White']]) {
+      for(const [id,name] of [['forest','Forest Green'],['midnight','Midnight Blue'],['mono','Black & White'],['purple','Midnight Purple'],['cherry','Cherry Blossom'],['black','AMOLED Black'],['sunset','Sunset Orange']]) {
         const radio=el('input');
         radio.type='radio';
         radio.name='appearance';
@@ -260,7 +274,7 @@
         option.append(radio,preview,el('span',name));
         appearance.append(option);
       }
-      content.replaceChildren(appearance,label);
+      content.replaceChildren(appearance,label,...preferences());
       return;
     }
     if(['stats','friends','invites'].includes(page)) status.textContent='Loading…';
@@ -343,7 +357,7 @@
           if(version!==revision || current!==request) return;
           best.textContent=stats.fastest==null?'—':time(stats.fastest);
           difficulty.textContent=level || 'All difficulties';
-          for(const [value,read] of values) value.textContent=read(stats);
+          for(const [value,read] of values) countValue(value,read(stats));
           if(!friend) updateHistory(history,level,offset,stats.games);
           displayedLevel=level;
         } catch(error) {
@@ -383,6 +397,11 @@
         } else if(f.sender===me.code) actions.push(act('Cancel request','remove'));
         else actions.push(act('Accept','accept'),act('Decline','remove'));
         const row=line(f.name,...actions);
+        if(f.accepted){
+          const vs=button(f.presence+' · Head-to-head',()=>versus(f));
+          vs.className='presence';vs.dataset.peer=f.code;
+          row.firstChild.append(vs);
+        }
         if(f.accepted) row.classList.add('friend-row');
         elements.push(row);
       }
@@ -470,7 +489,20 @@
   $('openProfile').onclick=()=>run(()=>open(false));
   $('friendInvite').onclick=()=>run(()=>open(true));
   panel.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>run(()=>show(b.dataset.page)));
+  setInterval(async()=>{
+    if(document.hidden||!panel.open||section!=='friends'||!key())return;
+    const version=revision;
+    try{
+      const list=await api('friends');
+      if(version!==revision)return;
+      for(const node of content.querySelectorAll('.presence')){
+        const friend=list.find(f=>f.code===node.dataset.peer);
+        if(friend?.accepted)node.textContent=friend.presence+' · Head-to-head';
+      }
+    }catch{ /* The next visible refresh retries. */ }
+  },20000);
   function clearLogin(){
+    setFace();
     avatar();localStorage.removeItem('sudoku-profile-name');localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();connectActivity();
   }
   function authTab(signin){
@@ -488,6 +520,7 @@
     me=identity;localStorage.setItem('sudoku-profile-code',me.code);localStorage.setItem('sudoku-login',token);connectActivity();
     for(const id of ['signin','signup','recover']) $(id).reset();
     setMember();
+    restoreAvatar();
     if(inviting && socket){socket.onclose=null;socket.close();connect();}
     await show(!me.username?'account':inviting?'friends':section==='account'?'hub':section);
   }

@@ -65,7 +65,7 @@ function startLesson(container, finish) {
       }
     }
     const last=step===2?5:2;
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches){draw(last);return;}
+    if(reduced()){draw(last);return;}
     function play(phase) {
       draw(phase);
       if (phase===last) {
