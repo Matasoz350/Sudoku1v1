@@ -557,8 +557,13 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   #home .menu-actions #create,#profileMenu .profile-minor { animation-delay:.1s; }
   #home .room-entry { animation-delay:.15s; }
   #home .poster-space { animation:arrive .6s var(--ease) backwards; }
-  #home #poster { animation:hover-block 6s ease-in-out infinite; }
-  #home #poster span:nth-child(5) { animation:key-bounce 4.5s ease-in-out infinite; }
+  #home #poster { animation:hover-block 5s ease-in-out infinite; }
+  /* Sweep diagonally from the 2 to the 8. */
+  #home #poster span { animation:tile-wave 3.8s ease-in-out infinite; }
+  #home #poster span:is(:nth-child(2),:nth-child(4)) { animation-delay:.16s; }
+  #home #poster span:is(:nth-child(3),:nth-child(5),:nth-child(7)) { animation-delay:.32s; }
+  #home #poster span:is(:nth-child(6),:nth-child(8)) { animation-delay:.48s; }
+  #home #poster span:nth-child(9) { animation-delay:.64s; }
   #home .spark { animation:twinkle 3s ease-in-out infinite alternate; }
   #home .spark:last-child { animation-delay:-2s; }
   .mode-card::after { transition:translate .22s; }
@@ -599,8 +604,16 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   0% { transform:scale(.88); }
   60% { transform:scale(1.055); }
 }
-@keyframes hover-block { 50% { translate:0 -1.6cqmin; } }
-@keyframes key-bounce { 0%,65%,100% { translate:0; } 80% { translate:0 -.5cqmin; } }
+@keyframes hover-block {
+  0%,100% { translate:0 1.2cqmin; rotate:-2deg; }
+  50% { translate:0 -3.2cqmin; rotate:3deg; }
+}
+/* Keep each moving face and its solid edge inside its own grid slot. */
+@keyframes tile-wave {
+  0%,36%,100% { translate:0; scale:1; }
+  12% { translate:0 .9cqmin; scale:.88; }
+  24% { translate:0 -.65cqmin; scale:.92; }
+}
 @keyframes twinkle { to { scale:.65; rotate:20deg; opacity:.52; } }
 @keyframes breathe { from { opacity:.62; } to { opacity:1; } }
 @keyframes clash {
