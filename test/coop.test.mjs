@@ -30,3 +30,34 @@ test('co-op shares correct digits, keeps mistakes private, and finishes together
   assert.deepEqual(game.coop.board, game.clues);
   assert.equal(game.coop.lastMove, null);
 });
+
+test('co-op combines saved notes and shares edits without exposing private guesses', () => {
+  const game = newRace();
+  game.coop = newCoopBoard(game);
+  join(game, 'first');
+  join(game, 'second');
+  game.start = 100;
+  const index = game.clues.indexOf(0);
+  delete game.coop.notes;
+  for (const [seat, player] of game.players.entries()) {
+    player.notes = Array(81).fill(0);
+    player.notes[index] = 1 << (seat + 1);
+  }
+  const checkNotes = mask => {
+    for (const seat of [0, 1]) assert.equal(snapshot(game, seat, 100).notes[index], mask);
+  };
+  const edit = (seat, type, digit) => assert.ok(change(game, seat, {type, index, digit}, 100));
+  checkNotes(6);
+  edit(1, 'note', 1);
+  checkNotes(4);
+  edit(0, 'erase');
+  checkNotes(0);
+  edit(0, 'note', 3);
+  checkNotes(8);
+  edit(1, 'move', game.solution[index] % 9 + 1);
+  assert.equal(snapshot(game, 0, 100).board[index], 0);
+  edit(1, 'erase');
+  checkNotes(8);
+  edit(1, 'move', game.solution[index]);
+  checkNotes(0);
+});

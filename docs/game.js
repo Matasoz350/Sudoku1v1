@@ -179,7 +179,8 @@ function completionWave(s, origin) {
     return i;
   });
   const complete = group => group.length === 9 && group.every(i => s.board[i] && !s.wrong[i]);
-  const targets = (s.shared ? s.winner !== null : s.winner === s.seat) ? cells : new Set(groups.filter(complete).flat());
+  const finished = s.coop ? s.reason === 'solved' : s.shared ? s.winner !== null : s.winner === s.seat;
+  const targets = finished ? cells : new Set(groups.filter(complete).flat());
   const delays = new Set();
   let duration = 0;
   for (const i of targets) {
@@ -230,8 +231,6 @@ function paintBoard() {
     cell.classList.toggle('blue-digit', owner === 0);
     cell.classList.toggle('red-digit', owner === 1);
     const peer = highlightsTile(i, selected);
-    cell.classList.toggle('partner-peer', highlightsTile(i, partner));
-    cell.classList.toggle('partner-same', partner >= 0 && !state.wrong[partner] && !!value && !state.wrong[i] && value === state.board[partner]);
     cell.classList.toggle('partner-selected', i === partner);
     const same = !!value && value === state.board[selected];
     cell.classList.toggle('given', !!state.clues[i]);
@@ -589,10 +588,14 @@ function render(s) {
     } else if ($('pausePanel').open) $('pausePanel').close();
     $('surrender').hidden = s.solo || !!s.coop || s.winner !== null;
     paintBoard();
-    const partnerMove = s.coop?.lastMove;
-    if (partnerMove?.seat === 1-s.seat && previous?.round === s.round && previous.board &&
-        partnerMove.index !== previous.coop?.lastMove?.index) {
-      $('grid').children[partnerMove.index].animate([
+    const coopMove = s.coop?.lastMove;
+    if (s.coop) {
+      const newMove = coopMove && previous?.round === s.round && previous.board &&
+        coopMove.index !== previous.coop?.lastMove?.index;
+      placed = newMove ? coopMove.index : -1;
+    }
+    if (placed >= 0 && coopMove?.seat === 1-s.seat) {
+      $('grid').children[placed].animate([
         {boxShadow:'inset 0 0 0 4px #a95c00', backgroundColor:'#ffdf9a'},
         {boxShadow:'inset 0 0 0 4px #a95c00', backgroundColor:'#ffdf9a', offset:0.6},
         {boxShadow:'inset 0 0 0 0 transparent'}
@@ -677,8 +680,8 @@ const cooldownRule = 'Every three mistakes trigger a cooldown. The first lasts 1
 const modeRules = {
   coop: ['Co-op Sudoku',
     'Both players work on one board. Play whenever you spot a number.',
-    'Your friend’s selection is amber, with the same row, column, box and matching-number highlights as yours. New digits from your friend flash amber.',
-    'Correct digits are shared immediately. Pencil notes and wrong guesses stay on your own screen.',
+    'An amber outline marks your friend’s tile. Their new digits flash amber.',
+    'You can both add and erase pencil notes. Correct digits clear the notes on that tile for both players. Wrong guesses stay private.',
     'Fill the board together to finish the puzzle.'],
   solo: ['Solo Sudoku',
     'Fill each row, column, and 3×3 box with the digits 1–9, using each digit once.',

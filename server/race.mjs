@@ -147,7 +147,14 @@ function claimTile(game, seat, action, now) {
 }
 
 export function newCoopBoard(game) {
-  return { board: [...game.clues], lastMove: null };
+  return { board: [...game.clues], notes: Array(81).fill(0), lastMove: null };
+}
+
+function coopNotes(game) {
+  // Rooms created before shared notes stored a bit mask per player.
+  return game.coop.notes ?? game.coop.board.map((value, i) =>
+    value ? 0 : game.players.reduce((mask, p) => mask | (p.notes?.[i] ?? 0), 0)
+  );
 }
 
 function playCoop(game, seat, action, now) {
@@ -155,30 +162,30 @@ function playCoop(game, seat, action, now) {
   const shared = game.coop;
   const player = game.players[seat];
   if (!Number.isInteger(index) || index < 0 || index >= 81 || shared.board[index]) return false;
-  player.notes ??= Array(81).fill(0);
+  shared.notes ??= coopNotes(game);
   if (type === 'erase') {
-    if (!player.board[index] && !player.notes[index]) return false;
-    player.board[index] = player.notes[index] = 0;
+    if (player.board[index]) player.board[index] = 0;
+    else if (shared.notes[index]) shared.notes[index] = 0;
+    else return false;
     return true;
   }
   if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
   if (type === 'note' && !player.board[index]) {
-    player.notes[index] ^= 1 << digit;
+    shared.notes[index] ^= 1 << digit;
     return true;
   }
   if (type !== 'move' || player.board[index] === digit) return false;
-  player.notes[index] = 0;
   if (digit !== game.solution[index]) {
     player.board[index] = digit;
     player.mistakes++;
     return true;
   }
   shared.board[index] = digit;
+  shared.notes[index] = 0;
   shared.lastMove = { index, seat };
   player.filled++;
   for (const peer of game.players) {
     peer.board[index] = 0;
-    if (peer.notes) peer.notes[index] = 0;
   }
   if (shared.board.every(Boolean)) {
     game.winner = -1;
@@ -344,7 +351,7 @@ export function snapshot(game, seat, now) {
   };
   const board = game.coop ? game.coop.board.map((value,i) => value || me.board[i]) : me.board;
   return { seat, coop: game.coop && { lastMove: game.coop.lastMove }, lobbyPlayers: !visible && !game.tournament ? game.players.map(p => ({name:p.name || 'Guest',code:p.profile || null})) : undefined, practiceRound: practiceSeed(game,seat)?.round, tournament, shared: game.shared && { ...game.shared, ...clock, opponentMistakes: other?.mistakes ?? 0, turnMs: rushTurnMs, deadline: clock ? clock.deadline + shift : 0 }, pause: pause && !resumed ? pause : null, solo: !!game.solo, round: game.round ?? 1, rematch: !!me.rematch, otherRematch: !!other?.rematch, level: game.level ?? 'Classic', stats, reason: game.reason,
-    notes: visible ? me.notes ?? [] : null, canUndo: !!me.history?.length,
+    notes: visible ? (game.coop ? coopNotes(game) : me.notes ?? []) : null, canUndo: !!me.history?.length,
     wrong: visible ? board.map((v,i) => !!v && v !== game.solution[i]) : null,
     serverTime: now, start: game.start + shift, end: game.end, winner: game.winner,
     ready: me.ready, joined: !!other, otherReady: !!other?.ready, otherFilled: other?.filled ?? 0,
