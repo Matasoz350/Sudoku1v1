@@ -587,7 +587,6 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   }
   #lobby.team.starting .seats::after { border:5px solid var(--piece); background:transparent; clip-path:none; border-radius:50%; }
   #race .board-stats::after { transition:transform .32s var(--ease); }
-  #race .tile:not(.wave,.wrong) { transition:background-color .105s; }
   #race #pad button.complete { animation:pop-in .26s var(--ease); }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {

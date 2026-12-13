@@ -46,9 +46,19 @@ let joinedSlot;
 let continueRequested = !!room && sessionStorage.getItem('duel-continue') === location.search;
 sessionStorage.removeItem('duel-continue');
 let continuedPauseAt;
+// Older builds also stored lobby and multiplayer URLs in the solo slot.
+function soloSave(slot) {
+  const saved = localStorage.getItem(slot);
+  if (!saved) return null;
+  const query = new URLSearchParams(saved);
+  if (query.get('room') && query.get('solo') === '1' &&
+      !['practice','daily','coop','shared','tournament'].some(key => query.has(key))) return saved;
+  localStorage.removeItem(slot);
+  return null;
+}
 function savedGame(){
-  const slot=resumeSlot(),offline=localStorage.getItem(slot+':local');
-  return (!navigator.onLine && offline)||localStorage.getItem(slot)||offline;
+  const slot=resumeSlot(),offline=soloSave(slot+':local');
+  return (!navigator.onLine && offline)||soloSave(slot)||offline;
 }
 function refreshContinue() {
   $('continueGame').hidden = !savedGame();
@@ -218,32 +228,33 @@ function choose(index, focus = false) {
   if (state?.coop && state.board && state.winner === null && selected !== index)
     send({type:'select', index});
   selected = index;
-  paintBoard();
+  paintBoard(true);
   if (focus) $('grid').children[index].focus();
 }
 function highlightsTile(index, selection) {
   return selection >= 0 && (index%9 === selection%9 || Math.floor(index/9) === Math.floor(selection/9) ||
     (Math.floor(index/27) === Math.floor(selection/27) && Math.floor(index%9/3) === Math.floor(selection%9/3)));
 }
-function paintBoard() {
+function paintBoard(selectionOnly = false) {
   if (!state?.board) return;
   const partner = state.winner === null ? state.coop?.selection ?? -1 : -1;
   for (let i=0; i<81; i++) {
     const cell = $('grid').children[i];
-    if (cell.classList.contains('wave') && Number(cell.dataset.waveDigit) !== state.board[i]) cell.classList.remove('wave');
     const value = state.board[i], marks = state.notes?.[i] || 0;
+    const peer = highlightsTile(i, selected);
+    const same = !!value && value === state.board[selected];
+    cell.classList.toggle('peer', peer);
+    cell.classList.toggle('same', same);
+    cell.classList.toggle('conflict', i !== selected && peer && same && (state.wrong?.[selected] || state.wrong?.[i]));
+    cell.classList.toggle('selected', i === selected);
+    if (selectionOnly) continue;
+    if (cell.classList.contains('wave') && Number(cell.dataset.waveDigit) !== state.board[i]) cell.classList.remove('wave');
     const owner = state.shared?.owners[i];
     cell.classList.toggle('blue-digit', owner === 0);
     cell.classList.toggle('red-digit', owner === 1);
-    const peer = highlightsTile(i, selected);
     cell.classList.toggle('partner-selected', i === partner);
-    const same = !!value && value === state.board[selected];
     cell.classList.toggle('given', !!state.clues[i]);
-    cell.classList.toggle('peer', peer);
-    cell.classList.toggle('same', same);
     cell.classList.toggle('wrong', !!state.wrong?.[i]);
-    cell.classList.toggle('conflict', i !== selected && peer && same && (state.wrong?.[selected] || state.wrong?.[i]));
-    cell.classList.toggle('selected', i === selected);
     const label = [];
     if (marks && !value) {
       const notes = document.createElement('span');
@@ -388,7 +399,8 @@ function render(s) {
   if((s.pause||s.winner!==null)&&$('sheet').open && $('sheetTitle').textContent==='Game options')$('sheet').close();
   $('continueWait').hidden = continuedPauseAt === undefined || s.solo;
   if (s.winner !== null || s.tournament?.out) forgetCurrentRoom();
-  else if (!state || state.winner !== null || !state.start && s.start)
+  else if (s.solo && soloRequested && !s.daily && !params.has('practice') && s.start && s.board &&
+           (!state?.board || state.winner !== null || !state.start))
     localStorage.setItem(joinedSlot,location.search);
   if (sessionStorage.getItem('duel-create') === room) sessionStorage.removeItem('duel-create');
   if (s.reason === 'left' && s.winner !== s.seat && leavingRoom) {
@@ -833,7 +845,7 @@ for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';
   cell.onanimationend = e => { if (e.animationName === 'tile-wave') cell.classList.remove('wave'); };
   cell.onfocus=()=>{ if (selected !== i) choose(i); };
-  cell.onclick=()=>{choose(i);if(heldDigit)move(heldDigit,true)}; $('grid').append(cell);
+  cell.onclick=()=>{if(selected !== i)choose(i);if(heldDigit)move(heldDigit,true)}; $('grid').append(cell);
 }
 for (let d=1;d<=9;d++) {
   const key=document.createElement('button'); key.textContent=d;

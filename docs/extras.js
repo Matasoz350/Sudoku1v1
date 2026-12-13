@@ -423,7 +423,7 @@ function localBoard(){
 const offlineButton=action('Play offline',()=>createRoom(true,'',false,false,'&offline=1'),'alt offlineButton');
 offlineButton.title='Saved on this device only. No XP or rankings.';
 $('makeRoom').after(offlineButton);
-const localSave=localStorage.getItem(resumeSlot()+':local');
+const localSave=soloSave(resumeSlot()+':local');
 if(localSave){
   offlineButton.after(action('Resume offline',()=>{sessionStorage.setItem('duel-continue',localSave);location.search=localSave;},'alt offlineButton'));
   offlineButton.onclick=()=>{
