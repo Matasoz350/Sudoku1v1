@@ -6,6 +6,42 @@ const make=(tag,text='',cls='')=>{
   const node=document.createElement(tag);
   node.className=cls;node.textContent=text;return node;
 };
+// Fixed vector artwork only. Player names and other dynamic labels stay text.
+const rewardArt = {
+  cup: '<path fill="none" stroke="#bc650b" stroke-width="3" d="M8 7H3v3q0 7 9 7m12-10h5v3q0 7-9 7"/><path fill="#b85d09" d="M14 18h4v6l5 2v3H9v-3l5-2z"/><path fill="#f49609" d="M7 4h18v7a9 10 0 0 1-18 0z"/><path fill="#ffca37" d="M7 4h15v6q0 9-9 9-6-2-6-9z"/><path fill="#fff5bf" d="M16 6l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-2-3.6 2 .7-4-2.9-2.8 4-.6z"/><path stroke="#e57c06" stroke-width="3" d="M7 4h18M10 26h12"/>',
+  target: '<circle cx="15" cy="17" r="13" fill="#ff5466"/><circle cx="15" cy="17" r="8" fill="none" stroke="#fff" stroke-width="3"/><circle cx="15" cy="17" r="3" fill="#fff"/><path d="M15 17 26 6" stroke="#253158" stroke-width="2.5"/><path fill="#20d4cc" d="M21 11V6l5-5v5h5l-5 5z"/>',
+  bolt: '<path fill="#f78a04" d="M13 2h13l-7 11h9L10 31l3-12H4z"/><path fill="#ffda48" d="M13 2h10l-8 12h9L11 27l4-10H5z"/><path d="M15 5h4l-9 9z" fill="#fff7ac"/>',
+  flame: '<path fill="#ff583c" d="M15 1c1 9-9 10-9 17l-2-3C1 36 31 35 28 16l-2-6-3 5C23 8 19 3 15 1Z"/><path fill="#ffab23" d="M16 10c0 6-8 9-6 15 3 8 16 5 13-6l-2 2c0-4-2-8-5-11Z"/><path fill="#ffed87" d="M16 20c-1 3-5 6-2 9s9-2 2-9Z"/>',
+  mind: '<path fill="#ad86ff" d="M2 12 9 4h14l7 8-14 17z"/><path fill="#7355ed" d="M2 12h28L16 29z"/><path fill="#e1ceff" d="M9 4h14l-7 8z"/><path fill="#b8a5ff" d="M9 12h14l-7 17z"/><path fill="#fff" d="m23 1 1.7 4.3L29 7l-4.3 1.7L23 13l-1.7-4.3L17 7l4.3-1.7z"/>',
+  team: '<path stroke="#15bdac" stroke-width="5" fill="none" d="M14 11a7 7 0 0 0-10 10l5 5a7 7 0 0 0 10-10"/><path stroke="#6b99ff" stroke-width="5" fill="none" d="M18 21a7 7 0 0 0 10-10l-5-5a7 7 0 0 0-10 10"/>',
+  clap: '<path fill="#f68d23" d="m4 18 2-10q2-3 3 0l-1 7 3-11q2-2 3 1l-2 13 3 9Q3 27 4 18Z"/><path fill="#ffc342" d="M10 26q-3-4 0-10l5-8q3-1 2 2l-3 7 7-10q3-1 2 2l-6 10 8-8q3-1 2 2l-7 9 6-5q3 0 1 3l-7 8q-5 5-10-2Z"/><path stroke="#ffba35" stroke-width="2" d="m21 3 1-2m4 5 3-2m-1 5 3-1"/>',
+  wow: '<circle fill="#ffc13d" cx="16" cy="16" r="14"/><path stroke="#693617" stroke-width="3" d="M10 11v3m12-3v3"/><ellipse fill="#693617" cx="16" cy="22" rx="4" ry="5"/>',
+  like: '<path fill="#ffc340" d="M9 13c6-4 6-11 9-11 4 0 3 6 1 10h8q4 0 2 5l-3 9q-1 3-5 3l-12-2Z"/><rect fill="#518aff" x="2" y="12" width="7" height="17" rx="2"/>',
+  check: '<path stroke="currentColor" fill="none" stroke-width="4" d="m6 16 7 7L26 9"/>'
+};
+function gameIcon(key) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 32 32');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('class','gameIcon');
+  svg.setAttribute('stroke-linecap','round');
+  svg.innerHTML=rewardArt[key];
+  return svg;
+}
+document.querySelector('[data-page="career"] .menu-icon').append(gameIcon('cup'));
+const achievements=[
+  ['Flawless','Win or solve without a mistake','target'],
+  ['Speed Demon','Solve in under 3 minutes','bolt'],
+  ['Unstoppable','Win 5 duels in a row','flame'],
+  ['Mastermind','Solve an Extreme puzzle','mind'],
+  ['Perfect Team','Finish 10 Co-op puzzles','team'],
+  ['Champion','Win a tournament','cup']
+];
+// Preserve the reaction codes understood by existing clients and the Worker.
+const reactions=[
+  ['👏','clap','Applause'],['🤝','team','Teamwork'],['🔥','flame','On fire'],
+  ['😮','wow','Wow'],['👍','like','Thumbs up']
+];
 function action(label,fn,cls=''){
   const b=make('button',label,cls);
   b.type='button';b.onclick=fn;return b;
@@ -111,7 +147,8 @@ function career(content,data,me,api){
   const preview=make('div','','identity'),icon=make('span','','face'),title=make('small');
   const name=make('strong',me.name);
   name.append(title);preview.append(icon,name);
-  const streak=make('span','🔥 '+data.streak+' day'+(data.streak===1?'':'s'),'streak');
+  const streak=make('span',data.streak+' day'+(data.streak===1?'':'s'),'streak');
+  streak.prepend(gameIcon('flame'));
   preview.append(streak);
   wrap.append(preview,meter(data),make('p','Earn 100 XP per win or solve, 20 extra for zero mistakes and 30 extra for the daily puzzle.'));
   function chooseStyle(key,heading,values){
@@ -140,14 +177,14 @@ function career(content,data,me,api){
   chooseStyle('frame','Frame',['Plain','Copper','Silver','Gold']);
   chooseStyle('title','Player title',['Player',...data.badges]);
   update();wrap.append(save,make('h3','Achievements · '+data.badges.length+'/6'));
-  for(const [badge,description,symbol] of [
-    ['Flawless','Win or solve without a mistake','🎯'],['Speed Demon','Solve in under 3 minutes','⚡'],
-    ['Unstoppable','Win 5 duels in a row','🔥'],['Mastermind','Solve an Extreme puzzle','🧠'],
-    ['Perfect Team','Finish 10 Co-op puzzles','🤝'],['Champion','Win a tournament','🏆']]){
+  for(const [badge,description,symbol] of achievements){
     const earned=data.badges.includes(badge);
     const item=make('div','','badgeCard'+(earned?' earned':''));
     const label=make('strong',badge);label.append(make('small',description));
-    item.append(make('span',symbol),label,make('small',earned?'✓':'Locked'));wrap.append(item);
+    const status=make('small',earned?'':'Locked');
+    if(earned){status.setAttribute('aria-label','Unlocked');status.append(gameIcon('check'));}
+    item.append(gameIcon(symbol),label,status);
+    wrap.append(item);
   }
   content.replaceChildren(wrap);
 }
@@ -187,7 +224,7 @@ $('dailyOpen').onclick=async()=>{
   const done=calendar.some(r=>r.day===day);
   wrap.className='daily';
   wrap.append(make('h3',weekend?'Weekend special · Hard':'Today · Medium'),make('p','One puzzle for everyone. Resets at midnight UTC. Your first finish counts.'));
-  const play=action(done?'Completed ✓':localStorage.getItem(resumeSlot()+':daily:'+day)?'Continue challenge':'Play today’s puzzle',()=>openDaily(day),'primary');
+  const play=action(done?'Completed':localStorage.getItem(resumeSlot()+':daily:'+day)?'Continue challenge':'Play today’s puzzle',()=>openDaily(day),'primary');
   play.disabled=done||!navigator.onLine;wrap.append(play);
   if(!member)wrap.append(make('p','Sign in through Profile to collect medals and compare times with friends.'));
   const month=day.slice(0,7);
@@ -198,14 +235,27 @@ $('dailyOpen').onclick=async()=>{
   while(date.toISOString().startsWith(month)){
     const iso=date.toISOString().slice(0,10),entry=calendar.find(c=>c.day===iso);
     const cell=make('span',date.getUTCDate(),iso===day?'today':'');
-    if(entry){cell.classList.add('medalled');cell.append(make('small',entry.mistakes?'🥈':'🥇'));}
+    if(iso===day)cell.setAttribute('aria-current','date');
+    if(entry){
+      const tier=entry.mistakes?'silver':'gold';
+      cell.classList.add('medalled',tier);
+      cell.title=iso+' · '+(entry.mistakes?'Completed':'No mistakes');
+      cell.setAttribute('role','img');
+      cell.setAttribute('aria-label',cell.title);
+    }
     grid.append(cell);date.setUTCDate(date.getUTCDate()+1);
   }
-  wrap.append(make('h3',new Date(day).toLocaleDateString('en',{month:'long',year:'numeric',timeZone:'UTC'})),grid,make('small','🥇 No mistakes     🥈 Completed'),make('h3','Friends today'));
+  const legend=make('div','','dayLegend');
+  for(const [tier,label] of [['gold','No mistakes'],['silver','Completed']]){
+    const key=make('small',label);
+    key.prepend(make('i','',tier));
+    legend.append(key);
+  }
+  wrap.append(make('h3',new Date(day).toLocaleDateString('en',{month:'long',year:'numeric',timeZone:'UTC'})),grid,legend,make('h3','Friends today'));
   if(!leaders.length)wrap.append(make('p','No finishes yet.'));
   leaders.forEach((r,i)=>{
     const row=make('div',(i+1)+'. '+(r.self?'You':r.name),'historyLine');
-    row.append(make('strong',formatTime(Math.floor(r.solve/1000))),make('small',r.mistakes+' mistakes'));wrap.append(row);
+    row.append(make('strong',formatTime(Math.floor(r.solve/1000))),make('small',r.mistakes+(r.mistakes===1?' mistake':' mistakes')));wrap.append(row);
   });
 };
 
@@ -244,7 +294,15 @@ function smartHint(){
 }
 let reactTimer;
 function showReaction({icon,name}){
-  const node=$('reaction');node.hidden=false;node.textContent=name+'  '+icon;
+  const node=$('reaction');node.hidden=false;node.textContent=name;
+  const reaction=reactions.find(([code])=>code===icon);
+  if(reaction){
+    const art=gameIcon(reaction[1]);
+    art.removeAttribute('aria-hidden');
+    art.setAttribute('role','img');
+    art.setAttribute('aria-label',reaction[2]);
+    node.append(art);
+  }
   if(!reduced())node.animate([{opacity:0,translate:'0 12px'},{opacity:1,translate:'0'}],220);
   clearTimeout(reactTimer);reactTimer=setTimeout(()=>node.hidden=true,2200);
 }
@@ -279,7 +337,13 @@ $('playOptions').onclick=()=>{
   }
   if(!state.solo){
     const row=make('div','','reactRow');
-    for(const icon of ['👏','🤝','🔥','😮','👍'])row.append(action(icon,()=>{send({type:'react',icon});$('sheet').close();}));
+    for(const [icon,key,label] of reactions){
+      const button=action('',()=>{send({type:'react',icon});$('sheet').close();});
+      button.setAttribute('aria-label',label);
+      button.title=label;
+      button.append(gameIcon(key));
+      row.append(button);
+    }
     body.append(make('h3','Quick reaction'),row);
   }
   body.append(make('p','Hold a digit to lock it, then tap tiles to fill them. Tap the locked digit to release it.'),option('focus','Focus mode'),option('counts','Remaining digits'));
@@ -393,7 +457,11 @@ function finishExtras(s,won){
       const {xp,record,badges}=data.reward;
       if(xp)line.append(make('strong','+'+xp+' XP'));
       if(record)line.append(make('strong','New personal best!'));
-      for(const b of badges)line.append(make('strong','★ '+b));
+      for(const b of badges){
+        const award=make('strong',b);
+        award.prepend(gameIcon(achievements.find(([name])=>name===b)?.[2] || 'cup'));
+        line.append(award);
+      }
       line.append(meter(data));return;
     }
     line.remove();

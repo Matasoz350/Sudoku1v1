@@ -89,7 +89,23 @@ body:has(#home:not([hidden])) header #openProfile { min-width:0 }
 .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-bottom:12px}
 .calendar span:not(:empty){display:grid;place-items:center;min-height:38px;border-radius:10px;background:var(--soft);font-size:.9rem}
 .calendar .today{box-shadow:inset 0 0 0 2px var(--shine);font-weight:800}
-.calendar .medalled{color:var(--link);font-weight:800}
+.daily .gold{--metal:linear-gradient(145deg,#fff1ad,#ffca46 55%,#f6a620);--metal-ink:#502600}
+.daily .silver{--metal:linear-gradient(145deg,#fbfdff,#ced9ec 55%,#a1b3d2);--metal-ink:#1a2c46}
+.calendar span.medalled:not(:empty){
+  background:var(--metal);
+  color:var(--metal-ink);
+  font-weight:800;
+  box-shadow:inset 0 1px 0 #ffffff75,inset 0 -2px 0 #0002;
+}
+.calendar span.medalled.today:not(:empty){box-shadow:inset 0 0 0 2px var(--metal-ink),inset 0 0 0 3px #ffffff90}
+.dayLegend,.dayLegend small,.streak{display:flex;align-items:center;gap:6px}
+.dayLegend{gap:6px 16px;flex-wrap:wrap}
+.dayLegend i{width:14px;height:14px;border-radius:4px;background:var(--metal);box-shadow:inset 0 0 0 1px #0002}
+.gameIcon{width:1.55em;height:1.55em;vertical-align:middle;flex:none}
+#reaction .gameIcon{margin-left:8px}
+.rewardLine .gameIcon{margin-right:5px}
+#sheet .reactRow .gameIcon{width:26px;height:26px}
+#sheet .reactRow button{min-width:0}
 #profilePanel #profileContent button.presence{display:block;color:var(--link,var(--accent));background:none;padding:4px 0;border:none;font-size:.8rem;text-align:left}
 #profileMenu [data-page=career] .menu-icon{font-size:1.7rem;background:#ffe4a0}
 .identity,.badgeCard,.xp{padding:15px;background:var(--panel);border-radius:18px;margin:9px 0}
@@ -107,8 +123,9 @@ body:has(#home:not([hidden])) header #openProfile { min-width:0 }
 .choices{display:flex;gap:6px;flex-wrap:wrap}
 #profilePanel .career .choices button{flex:auto;padding:10px}
 #profilePanel .career .choices:first-of-type button{font-size:1.3rem}
-.badgeCard>span{font-size:1.6rem}
-.badgeCard:not(.earned)>span{filter:grayscale(1)}
+.badgeCard>.gameIcon{width:36px;height:36px}
+.badgeCard:not(.earned)>.gameIcon{filter:grayscale(1);opacity:.74}
+.badgeCard.earned .gameIcon:last-child{color:var(--link)}
 .earned{box-shadow:inset 3px 0 var(--shine)}
 #result{max-height:92dvh;overflow:auto}
 #result .rewardLine>strong{display:inline-block;margin:8px 4px 0;color:var(--link,var(--accent))}
