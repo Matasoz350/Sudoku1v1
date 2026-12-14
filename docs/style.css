@@ -9,11 +9,8 @@
 .tile.same { background: #c3dbd4; }
 .tile.conflict { background: #f7cbd0; }
 .tile.selected { background: #a9d7c9; color: #124c40; }
-button:not(.tile):focus-visible, a:focus-visible, .setup-choices input:focus-visible + span {
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
-button:focus-visible > svg:only-child { opacity:.78; }
+button, .buttons a, .setup-back { text-decoration: none; }
+dialog:focus { outline: none; }
 #race .tile:not(.given):not(.wrong) { color: #16786a; font-weight: 650; }
 .tile.wrong { color: #b42340; }
 .notes { position: absolute; inset: 2px; display: grid; grid-template: repeat(3,1fr) / repeat(3,1fr); color: #395754; font: 550 clamp(.54rem,2.5vw,.88rem)/1 system-ui,sans-serif; }
@@ -118,10 +115,8 @@ body:has(#race:not([hidden])) header { width: min(680px, calc(100% - 20px)); hei
   27%, 72% { opacity: 1; transform: scale(1); border-radius: 0; }
 }
 
-:is(#pausePanel,#awayPanel):focus, #leavePanel:focus { outline: none; }
 #stay { box-shadow: 0 0 0 2px #fffef9, 0 0 0 4px var(--teal); }
 #stay:focus { outline: none; }
-#stay:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
 
 /* Reserve room for the live controls first, then fit a square into the remaining space. */
 @media (min-width: 651px) {
