@@ -20,10 +20,10 @@ if (room && params.has('practice')) {
   }
 }
 const soloRequested = params.has('solo');
-let socket, state, selected = -1, offset = 0, retry, pending = false, nextSync = 0, online = false;
+let socket, state, selected = -1, offset = 0, retry, nextSync = 0, online = false;
 let leavingRoom = false;
 let pencil = false, sequence = 0, resultShown = false;
-let editType, keypadTap;
+const pending = new Map();
 function playButtonTap() {
   const ready = boardAudio.unlock();
   if (ready) ready.then(() => boardAudio.play('correct'));
@@ -35,7 +35,7 @@ document.addEventListener('pointerdown', event => {
 document.addEventListener('click', event => {
   if (event.target.closest('button:enabled, a[href]')) playButtonTap();
 }, { capture: true });
-let moveIndex = -1, finishTimer = 0;
+let finishTimer = 0;
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCodePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const now = () => Date.now() + offset;
@@ -149,7 +149,9 @@ function playable(type = 'move') {
     const { turn } = rushClockAt(now());
     if (turn !== null && turn !== state.seat) return false;
   }
-  return online && !state?.pause && state?.board && state.winner === null && now() >= state.until && !pending;
+  return online && !state?.pause && state?.board && state.winner === null && now() >= state.until &&
+    (!pending.size || (type === 'move' || type === 'note') &&
+      [...pending.values()].every(edit => edit.type === 'move' || edit.type === 'note'));
 }
 function edit(type, digit, tapped = false) {
   if (!playable(type)) return;
@@ -157,11 +159,45 @@ function edit(type, digit, tapped = false) {
   if (state.shared && type !== 'move' && !(type === 'erase' && state.wrong[selected])) return;
   if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
   boardAudio.unlock();
-  editType = type;
-  keypadTap = tapped;
-  moveIndex = type === 'move' ? selected : -1;
-  pending = ++sequence;
-  send({ type, index:selected, digit, id:pending, clean:localStorage.getItem('duel-clean')!=='off' });
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  if (type === 'note' && state.board[selected]) return;
+  if (type === 'move' && digit === state.board[selected]) return;
+  for (const edit of pending.values()) {
+    if (edit.index === selected && edit.type === 'move') return;
+  }
+  const id = ++sequence;
+  pending.set(id, {type, index:selected, digit, tapped});
+  send({type, index:selected, digit, id, clean:localStorage.getItem('duel-clean')!=='off'});
+  if (type === 'move' || type === 'note') {
+    paintBoard();
+    if (type === 'move') animatePlacement(selected);
+  }
+}
+function animatePlacement(index) {
+  if (reduced()) return;
+  $('grid').children[index].animate([
+    { transform: 'scale(.84)' },
+    { transform: 'scale(1.08)', offset: .55 },
+    { transform: 'scale(1)' }
+  ], {duration: 235, easing: 'ease-out'});
+}
+// Keep server snapshots untouched. Replay only unconfirmed input on top of them.
+function displayBoard() {
+  if (!pending.size) return state;
+  if (state.shared) {
+    const { turn } = rushClockAt(now());
+    if (turn !== null && turn !== state.seat) return state;
+  }
+  const board = [...state.board], notes = [...state.notes], wrong = [...state.wrong];
+  for (const {type,index,digit} of pending.values()) {
+    if (board[index] && !wrong[index]) continue;
+    if (type === 'move') {
+      board[index] = digit;
+      wrong[index] = false;
+      notes[index] = 0;
+    } else if (type === 'note' && !board[index]) notes[index] ^= 1 << digit;
+  }
+  return {board, notes, wrong};
 }
 function move(digit, tapped = false) {
   if (!$('pad').children[digit-1].disabled) edit(pencil ? 'note' : 'move', digit, tapped);
@@ -237,24 +273,25 @@ function highlightsTile(index, selection) {
 }
 function paintBoard(selectionOnly = false) {
   if (!state?.board) return;
+  const view = displayBoard();
   const partner = state.winner === null ? state.coop?.selection ?? -1 : -1;
   for (let i=0; i<81; i++) {
     const cell = $('grid').children[i];
-    const value = state.board[i], marks = state.notes?.[i] || 0;
+    const value = view.board[i], marks = view.notes?.[i] || 0;
     const peer = highlightsTile(i, selected);
-    const same = !!value && value === state.board[selected];
+    const same = !!value && value === view.board[selected];
     cell.classList.toggle('peer', peer);
     cell.classList.toggle('same', same);
-    cell.classList.toggle('conflict', i !== selected && peer && same && (state.wrong?.[selected] || state.wrong?.[i]));
+    cell.classList.toggle('conflict', i !== selected && peer && same && (view.wrong?.[selected] || view.wrong?.[i]));
     cell.classList.toggle('selected', i === selected);
     if (selectionOnly) continue;
-    if (cell.classList.contains('wave') && Number(cell.dataset.waveDigit) !== state.board[i]) cell.classList.remove('wave');
+    if (cell.classList.contains('wave') && Number(cell.dataset.waveDigit) !== view.board[i]) cell.classList.remove('wave');
     const owner = state.shared?.owners[i];
     cell.classList.toggle('blue-digit', owner === 0);
     cell.classList.toggle('red-digit', owner === 1);
     cell.classList.toggle('partner-selected', i === partner);
     cell.classList.toggle('given', !!state.clues[i]);
-    cell.classList.toggle('wrong', !!state.wrong?.[i]);
+    cell.classList.toggle('wrong', !!view.wrong?.[i]);
     const label = [];
     if (marks && !value) {
       const notes = document.createElement('span');
@@ -267,7 +304,7 @@ function paintBoard(selectionOnly = false) {
       cell.replaceChildren(notes);
     } else cell.textContent = value || '';
     cell.setAttribute('aria-label', 'Row '+(1+Math.floor(i/9))+', column '+(1+i%9)+', '+
-      (value || (marks ? 'notes '+label.join(', ') : 'empty'))+(owner === 0 ? ', blue' : owner === 1 ? ', red' : '')+(state.wrong?.[i] ? ', incorrect' : '')+(i === partner ? ', selected by your partner' : ''));
+      (value || (marks ? 'notes '+label.join(', ') : 'empty'))+(owner === 0 ? ', blue' : owner === 1 ? ', red' : '')+(view.wrong?.[i] ? ', incorrect' : '')+(i === partner ? ', selected by your partner' : ''));
   }
 }
 function countIn(remaining) {
@@ -340,7 +377,7 @@ function tick() {
     $('redLight').classList.toggle('lit', active && turn !== 0);
     $('errors').textContent = state.mistakes;
   }
-  $('undo').disabled = !playable() || !state.canUndo;
+  $('undo').disabled = !playable('undo') || !state.canUndo;
   $('erase').disabled = !playable('erase') || (state.shared && !state.wrong[selected]) || !!state.clues[selected] || !(state.board[selected] || state.notes?.[selected]);
   for (const key of $('pad').children) key.disabled = !playable() || key.classList.contains('complete');
 }
@@ -424,14 +461,19 @@ function render(s) {
   } else {
     lastRushClock = rushNotice = null;
   }
-  if (pending && s.ack === pending && s.applied && s.round === previous?.round) {
-    const incorrect = s.wrong[moveIndex] || (s.shared && s.mistakes > previous.mistakes);
+  const confirmed = pending.get(s.ack);
+  pending.delete(s.ack);
+  if (!s.board || s.pause || s.winner !== null || previous?.round !== s.round) pending.clear();
+  const moveIndex = confirmed?.type === 'move' ? confirmed.index : -1;
+  if (confirmed && s.applied && s.round === previous?.round) {
+    const {type:editType, tapped:keypadTap} = confirmed;
+    const incorrect = s.wrong?.[moveIndex] || (s.shared && s.mistakes > previous.mistakes);
     if(editType==='move') vibrate(incorrect?[35,40,35]:12);
     if (editType === 'move' && (incorrect || !keypadTap)) boardAudio.play(incorrect ? 'incorrect' : 'correct');
     if (editType === 'erase') boardAudio.play('erase');
     if (editType === 'undo') boardAudio.play('tool');
   }
-  let placed = pending && s.ack === pending && previous?.round === s.round &&
+  let placed = confirmed && s.applied && previous?.round === s.round &&
     s.filled === previous.filled + 1 ? moveIndex : -1;
   if (s.shared && previous?.shared && previous.round === s.round && previous.board && s.board) {
     placed = s.shared.owners.findIndex((owner,i) => owner !== null && previous.shared.owners[i] === null);
@@ -439,7 +481,7 @@ function render(s) {
   if (previous && previous.round !== s.round) {
     clearTimeout(finishTimer); finishTimer = 0;
     $('result').close(); $('again').hidden = true;
-    selected = -1; pending = false; resultShown = false; status('');
+    selected = -1; resultShown = false; status('');
     if (pencil) togglePencil();
   }
   $('modeTitle').textContent = s.solo ? 'Solo' : '1 vs 1';
@@ -455,7 +497,7 @@ function render(s) {
     $('mistakeLabel').parentElement.hidden = true;
   }
 
-  state = s; offset = s.serverTime-Date.now(); if (s.ack === pending) pending = false;
+  state = s; offset = s.serverTime-Date.now();
   const starting = !!s.start && !s.board;
   const lobby = $('lobby');
   if (starting && $('countIn').hidden) {
@@ -632,13 +674,7 @@ function render(s) {
         {boxShadow:'inset 0 0 0 0 transparent'}
       ], 1250);
     }
-    if (placed >= 0 && !reduced()) {
-      $('grid').children[placed].animate([
-        { transform: 'scale(.84)' },
-        { transform: 'scale(1.08)', offset: .55 },
-        { transform: 'scale(1)' }
-      ], {duration: 235, easing: 'ease-out'});
-    }
+    if (placed >= 0 && placed !== moveIndex) animatePlacement(placed);
     const waveDuration = placed >= 0 && !reduced()
       ? completionWave(s, placed) : 0;
     if (s.winner !== null) {
@@ -685,7 +721,7 @@ function connect() {
     }
   };
   socket.onclose = event => {
-    online=false; pending=false; if ($('confirmSurrender').open) $('confirmSurrender').close(); $('ready').disabled=true;
+    online=false; pending.clear(); paintBoard(); if ($('confirmSurrender').open) $('confirmSurrender').close(); $('ready').disabled=true;
     if (event.code === 1008) {
       if (event.reason === 'Code already in use') { createRoom(soloRequested, params.get('tournament'), params.has('shared'), params.has('coop')); return; }
       if (['Room not found','Player not found','Board unavailable'].includes(event.reason)) forgetCurrentRoom();
