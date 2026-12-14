@@ -80,6 +80,98 @@ const boardAudio = (() => {
         break;
     }
   }
-  function music(hz){if(context?.state==="running")tone(hz,hz,2.1,.035,context.currentTime);}
+  // Still Water — 48 bars in D. Bass and two sustained voices under a
+  // pentatonic melody. Each eight-bar phrase has its own cadence.
+  const beat = 60 / 72;
+  const chords = {
+    D: [38, 57, 64], G: [43, 59, 62], Bm: [35, 54, 62],
+    A: [45, 59, 64], Em: [40, 55, 62], FsharpMinor: [42, 57, 64]
+  };
+  const phrases = [
+    ['D G Bm A D G Em A', [
+      [69,74,76], [78,76,74], [71,69], [64,69,71],
+      [74,69,66], [67,71,74], [76,71,67], [69]
+    ]],
+    ['Bm G D A Bm FsharpMinor G A', [
+      [66,69,71,74], [71,69], [64,66,69], [76,74,71],
+      [74,78,81], [78,76], [74,71,69,67], [64,69]
+    ]],
+    ['G A FsharpMinor Bm G D Em A', [
+      [71,74,78], [81,76,74,71], [69,66], [71,74,76],
+      [78,74,71,69], [66,64,62], [64,67,71], [69,76]
+    ]],
+    ['D FsharpMinor G A Em Bm G A', [
+      [78,76,74,69], [66,69], [71,74,81], [76,71],
+      [67,71,74,76], [78,74,69], [71,67], [64]
+    ]],
+    ['Bm A G D Em G Bm A', [
+      [59,66,69], [64,69], [67,71,74], [69,66],
+      [64,67,71], [74,78,76], [74,71,66], [69,71]
+    ]],
+    ['G D Em Bm G A D D', [
+      [74,71,69,67], [66,69,74], [76,74,71], [78,81,78],
+      [74,71], [69,64,69], [66,64,62], []
+    ]]
+  ].map(([harmony, melody]) => [harmony.split(' '), melody]);
+
+  function voice(bus, midi, start, attack, length, level) {
+    const osc = context.createOscillator(), envelope = context.createGain();
+    osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(level, start + attack);
+    envelope.gain.exponentialRampToValueAtTime(level * .01, start + length);
+    envelope.gain.linearRampToValueAtTime(0, start + length + .04);
+    osc.connect(envelope).connect(bus);
+    osc.start(start);
+    osc.stop(start + length + .05);
+  }
+  function playBar(bus, index, start) {
+    const [harmony, melody] = phrases[Math.floor(index / 8)];
+    const bar = index % 8;
+    const [bass, low, high] = chords[harmony[bar]];
+    voice(bus, bass, start, .48, 5.2, .019);
+    voice(bus, low, start + .06, .85, 5.6, .011);
+    voice(bus, high, start + .14, 1.1, 5.8, .008);
+    const rhythm = [[0, 1.5, 2.5, 3], [.5, 2, 3, 3.5], [0, 1, 2.5, 3.5], [0, 2, 3, 3.5]][index % 4];
+    melody[bar].forEach((note, i) => {
+      const t = start + rhythm[i] * beat;
+      const level = (i ? .021 : .026) * (note > 74 ? .75 : 1);
+      voice(bus, note, t, .055, 2.9, level);
+      voice(bus, note + 12, t, .024, .85, level * .15);
+      if (!i) voice(bus, note, t + .75 * beat, .09, 2.2, level * .19);
+    });
+  }
+
+  let musicTimer, musicBus, nextBar = 0, nextTime = 0;
+  function scheduleMusic() {
+    if (context?.state !== 'running') return;
+    if (nextTime > context.currentTime + .45) return;
+    if (!musicBus) {
+      musicBus = context.createGain();
+      musicBus.connect(context.destination);
+    }
+    // Use the audio clock for timing. Skip missed time after a suspended tab.
+    nextTime = Math.max(nextTime, context.currentTime + .035);
+    playBar(musicBus, nextBar, nextTime);
+    nextBar = (nextBar + 1) % (phrases.length * 8);
+    nextTime += 4 * beat;
+  }
+  function music(on) {
+    if (on) {
+      if (musicTimer == null) musicTimer = setInterval(scheduleMusic, 200);
+      scheduleMusic();
+      return;
+    }
+    clearInterval(musicTimer);
+    musicTimer = undefined;
+    nextTime = 0;
+    if (musicBus) {
+      const bus = musicBus;
+      musicBus = null;
+      bus.gain.setValueAtTime(1, context.currentTime);
+      bus.gain.linearRampToValueAtTime(0, context.currentTime + .18);
+      setTimeout(() => bus.disconnect(), 220);
+    }
+  }
   return { unlock, play, playWave, music };
 })();

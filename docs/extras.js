@@ -66,12 +66,8 @@ function countValue(node,value){
   step(start);
 }
 function vibrate(pattern){if(enabled('haptics'))navigator.vibrate?.(pattern);}
-let musicTimer;
 function music(){
-  clearInterval(musicTimer);
-  if(!enabled('music')||document.hidden||state?.pause||state?.winner!=null)return;
-  let beat=0;
-  musicTimer=setInterval(()=>boardAudio.music([220,329.63,440,493.88,392,329.63,293.66,246.94][beat++%8]),1150);
+  boardAudio.music(enabled('music') && !document.hidden && !state?.pause && state?.winner == null);
 }
 document.addEventListener('visibilitychange',music);
 music();
