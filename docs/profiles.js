@@ -156,6 +156,36 @@
     const row=el('div');row.className='profile-row';
     row.append(el('span',label),...actions);return row;
   }
+  function updateFriend(row,friend) {
+    const {avatar='fox',frame='Plain',title='Player'}=friend.look || {};
+    const face=row.querySelector('.face');
+    if(face.dataset.avatar!==avatar){
+      drawFace(face,avatar);
+      face.dataset.avatar=avatar;
+    }
+    face.dataset.frame=frame;
+    row.querySelector('small').textContent=title;
+    row.dataset.presence=friend.presence;
+    const vs=row.querySelector('.presence');
+    vs.textContent=friend.presence+' · Head-to-head';
+    vs.setAttribute('aria-label',vs.textContent+' with '+friend.name);
+  }
+  function friendRow(friend,actions) {
+    const row=el('div'),face=el('div'),details=el('div'),heading=el('div'),controls=el('div');
+    row.className='profile-row friend-row';
+    face.className='face';
+    heading.className='friend-name';
+    heading.append(el('strong',friend.name),el('small'));
+    const vs=button('',()=>versus(friend));
+    vs.className='presence';
+    vs.dataset.peer=friend.code;
+    details.append(heading,vs);
+    controls.className='friend-controls';
+    controls.append(...actions);
+    row.append(face,details,controls);
+    updateFriend(row,friend);
+    return row;
+  }
   function avatar(name) {
     $('avatarLabel').textContent=name || 'Profile';
     $('openProfile').setAttribute('aria-label',name ? 'Open profile for '+name : 'Open profile');
@@ -400,14 +430,7 @@
           actions.push(friendIcon(act('Remove','remove'),'friend-remove','Remove '+f.name+' from friends'));
         } else if(f.sender===me.code) actions.push(act('Cancel request','remove'));
         else actions.push(act('Accept','accept'),act('Decline','remove'));
-        const row=line(f.name,...actions);
-        if(f.accepted){
-          const vs=button(f.presence+' · Head-to-head',()=>versus(f));
-          vs.className='presence';vs.dataset.peer=f.code;
-          row.firstChild.append(vs);
-        }
-        if(f.accepted) row.classList.add('friend-row');
-        elements.push(row);
+        elements.push(f.accepted ? friendRow(f,actions) : line(f.name,...actions));
       }
     } else if(page==='invites'){
       const {requests,invites}=activity || await api('activity');
@@ -501,7 +524,7 @@
       if(version!==revision)return;
       for(const node of content.querySelectorAll('.presence')){
         const friend=list.find(f=>f.code===node.dataset.peer);
-        if(friend?.accepted)node.textContent=friend.presence+' · Head-to-head';
+        if(friend?.accepted)updateFriend(node.closest('.friend-row'),friend);
       }
     }catch{ /* The next visible refresh retries. */ }
   },20000);

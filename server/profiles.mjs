@@ -217,9 +217,19 @@ export class PlayerDirectory {
         const value=ws.deserializeAttachment();
         if(ws.readyState===1 && value) active.set(value.code||value,value.playing?'Playing':'Online');
       }
-      const friends=this.rows('SELECT p.code,p.name,l.accepted,l.sender,EXISTS(SELECT 1 FROM invites i WHERE i.recipient=p.code AND i.sender=? AND i.room=? AND i.expires>?) AS sent FROM links l JOIN profiles p ON p.code=CASE WHEN l.a=? THEN l.b ELSE l.a END WHERE l.a=? OR l.b=? ORDER BY p.name',id,String(data.room||''),Date.now(),id,id,id);
-      for(const f of friends) if(f.accepted) f.presence=active.get(f.code)||'Offline';
-      return Response.json(friends);
+      const friends=this.rows(`SELECT p.code,p.name,l.accepted,l.sender,
+        s.avatar,s.frame,s.title,
+        EXISTS(SELECT 1 FROM invites i WHERE i.recipient=p.code AND i.sender=? AND i.room=? AND i.expires>?) AS sent
+        FROM links l JOIN profiles p ON p.code=CASE WHEN l.a=? THEN l.b ELSE l.a END
+        LEFT JOIN looks s ON s.player=p.code AND l.accepted=1
+        WHERE l.a=? OR l.b=? ORDER BY p.name`,id,String(data.room||''),Date.now(),id,id,id);
+      return Response.json(friends.map(({avatar,frame,title,...friend})=>{
+        if(friend.accepted){
+          friend.presence=active.get(friend.code)||'Offline';
+          if(avatar) friend.look={avatar,frame,title};
+        }
+        return friend;
+      }));
     } else if(path==='/api/invite') {
       if(!link?.accepted || !/^[A-HJ-NP-Z2-9]{8}$/.test(data.room)) return fail('Choose a friend and an open room.');
       const room=this.env.ROOMS.get(this.env.ROOMS.idFromName(data.room));
