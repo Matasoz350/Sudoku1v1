@@ -4,6 +4,12 @@ Sudoku Duel is an invite-only two-player Sudoku race. Both players press Ready, 
 
 The host chooses Easy, Medium, Hard, Expert, Master or Extreme. Select a tile to highlight its row, column, box and matching digits. Incorrect entries stay red. Pencil toggles candidate digits, Erase clears a tile, and Undo restores an edit. Mistakes still count after undo. Every third mistake triggers a personal cooldown of 10s, 30s, 1m, 1m30s, 2m, 3m, 4m, 5m, 10m, 15m, then 20m and five additional minutes per penalty after that. The result dialog compares both players’ correct tiles, mistakes and cooldowns. Refreshing or reconnecting in the same browser restores the seat, board and penalty. To play against yourself, use two different browser profiles or a private window.
 
+## Continue a solo game
+
+Sign in with the same profile on both devices. Start a regular online solo puzzle on either device and choose **Continue game** on the other to resume the same board, notes and timer. Starting a new puzzle replaces the profile’s previous save. Completing the newest puzzle clears Continue without restoring an older puzzle.
+
+For puzzles started before this update, open the home screen once on the original device while signed in. Guest and offline saves stay on their original device. Daily challenges and multiplayer rooms are separate from regular solo saves.
+
 ## Publish from this repository
 
 1. In Cloudflare Workers & Pages, create a Worker by importing this GitHub repository. Use the Free plan and select the main branch.

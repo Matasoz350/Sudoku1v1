@@ -1,4 +1,5 @@
 const schema = [
+  'CREATE TABLE IF NOT EXISTS solo_saves(player TEXT PRIMARY KEY, room TEXT NOT NULL, created INTEGER NOT NULL, finished INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS looks(player TEXT PRIMARY KEY, avatar TEXT, frame TEXT, title TEXT)',
   'CREATE TABLE IF NOT EXISTS passwords(code TEXT PRIMARY KEY, username TEXT COLLATE NOCASE UNIQUE, salt TEXT, verifier TEXT)',
   'CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, code TEXT, expires INTEGER)',
@@ -88,6 +89,18 @@ export class PlayerDirectory {
       return new Response(null,{status:101,webSocket:client});
     }
     const data=await request.json();
+    // Only RaceRoom can publish a save. Keep finished rows so delayed writes
+    // and older devices cannot bring back a replaced puzzle.
+    if(path==='/solo-save'){
+      const {player,room,created,finished}=data;
+      const changed=this.rows(`INSERT INTO solo_saves VALUES(?,?,?,?)
+        ON CONFLICT(player) DO UPDATE SET room=excluded.room, created=excluded.created, finished=excluded.finished
+        WHERE excluded.created>solo_saves.created OR
+          (excluded.created=solo_saves.created AND excluded.room=solo_saves.room AND excluded.finished>solo_saves.finished) RETURNING player`,
+        player,room,created,Number(finished));
+      if(changed.length) this.notify(player);
+      return Response.json(true);
+    }
     if(path==='/record') {
       for(const r of data) this.sql.exec('INSERT OR IGNORE INTO results VALUES(?,?,?,?,?,?,?,?,?,?)',...r);
       return Response.json(true);
@@ -131,6 +144,21 @@ export class PlayerDirectory {
     me.look=this.rows('SELECT avatar,frame,title FROM looks WHERE player=?',me.code)[0];
     if(path==='/identity' || path==='/api/me') return Response.json(me);
     const id=me.code;
+    if(path==='/api/continue'){
+      const read=()=>this.rows('SELECT room,finished FROM solo_saves WHERE player=?',id)[0];
+      let saved=read();
+      // Import a pre-sync bookmark once, after the room confirms ownership.
+      if(!saved && typeof data.previous==='string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(data.previous)){
+        const room=this.env.ROOMS.get(this.env.ROOMS.idFromName(data.previous));
+        const check=await room.fetch('https://internal/solo-owner',{method:'POST',body:id});
+        if(check.ok){
+          this.sql.exec('INSERT OR IGNORE INTO solo_saves VALUES(?,?,0,0)',id,data.previous);
+          this.notify(id);
+        }
+        saved=read();
+      }
+      return Response.json({room:saved && !saved.finished ? saved.room : null},{headers:{'Cache-Control':'no-store'}});
+    }
     if(path==='/api/progress'){
       const progress=this.progress(id);
       const result=this.rows('SELECT * FROM results WHERE player=? AND ended=?',id,Number(data.ended)||0)[0];

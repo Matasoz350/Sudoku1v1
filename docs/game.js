@@ -60,19 +60,41 @@ function savedGame(){
   const slot=resumeSlot(),offline=soloSave(slot+':local');
   return (!navigator.onLine && offline)||soloSave(slot)||offline;
 }
-function refreshContinue() {
-  $('continueGame').hidden = !savedGame();
+let continueRevision=0;
+function showContinue(){
+  $('continueGame').hidden=!savedGame();
 }
-$('continueGame').onclick = () => {
+async function refreshContinue() {
+  const revision=++continueRevision;
+  const token=localStorage.getItem('sudoku-login'), slot=resumeSlot();
+  showContinue();
+  if(room || !token || !navigator.onLine || document.hidden) return;
+  const previous=new URLSearchParams(soloSave(slot) || '').get('room');
+  try {
+    const saved=await window.playerAPI('continue',{previous},token);
+    if(revision!==continueRevision || token!==localStorage.getItem('sudoku-login') || slot!==resumeSlot()) return;
+    if(saved.room) localStorage.setItem(slot,'?room='+saved.room+'&solo=1');
+    else localStorage.removeItem(slot);
+    showContinue();
+  } catch { /* Keep the last known save if the server is unreachable. */ }
+}
+$('continueGame').onclick = async () => {
+  const token=localStorage.getItem('sudoku-login');
+  // Recheck before opening in case another device just replaced this game.
+  await refreshContinue();
+  if(token!==localStorage.getItem('sudoku-login')) return;
   const saved = savedGame();
   if (saved) {
     sessionStorage.setItem('duel-continue',saved);
     location.search = saved;
   }
-  else refreshContinue();
 };
 window.addEventListener('pageshow',refreshContinue);
-window.addEventListener('storage',refreshContinue);
+window.addEventListener('online',refreshContinue);
+window.addEventListener('offline',showContinue);
+window.addEventListener('storage',event=>{
+  if(!event.key || event.key.startsWith('duel-unfinished:')) showContinue();
+});
 function forgetCurrentRoom() {
   if (localStorage.getItem(joinedSlot) === location.search) localStorage.removeItem(joinedSlot);
   refreshContinue();

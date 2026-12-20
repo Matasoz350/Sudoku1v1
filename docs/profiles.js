@@ -120,7 +120,11 @@
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
     const ws=stream=new WebSocket(url);
     ws.onopen=()=>ws.send(token);
-    ws.onmessage=()=>{ws.send(state?.board && state.winner===null?'playing':'available');refreshActivity(token).catch(()=>{});};
+    ws.onmessage=()=>{
+      ws.send(state?.board && state.winner===null?'playing':'available');
+      refreshActivity(token).catch(()=>{});
+      if(!room) refreshContinue();
+    };
     document.addEventListener('presence',()=>{if(ws.readyState===1) ws.send(state?.board && state.winner===null?'playing':'available')},{signal:presenceSignal.signal});
     ws.onclose=e=>{if(e.code!==1008 && token===key() && !document.hidden)retry=setTimeout(connectActivity,5000);};
   }

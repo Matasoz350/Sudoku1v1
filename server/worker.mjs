@@ -24,7 +24,13 @@ export default {
 export class RaceRoom {
   constructor(ctx,env) { this.ctx = ctx; this.env=env; }
   async fetch(request) {
-    if (new URL(request.url).pathname === '/invite-info') {
+    const path=new URL(request.url).pathname;
+    if(path==='/solo-owner'){
+      const game=await this.ctx.storage.get('race');
+      const valid=game?.solo && !game.daily && game.winner===null && game.players[0]?.profile===await request.text();
+      return new Response(null,{status:valid?204:404});
+    }
+    if (path === '/invite-info') {
       const id=await request.text();
       const game=await this.ctx.storage.get('race');
       if(!game || game.solo || game.start) return new Response(null,{status:409});
@@ -34,6 +40,8 @@ export class RaceRoom {
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    const room=path.slice('/room/'.length);
+    if(uuid.test(room)) server.serializeAttachment({room});
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, raw) {
@@ -112,6 +120,7 @@ export class RaceRoom {
             if(action.daily===true) game=dailyRace(now);
             game.solo = true;
             game.start = now;
+            if(!game.daily) game.created=now;
           }
         }
         let profile;
@@ -132,6 +141,7 @@ export class RaceRoom {
           player.name = profile.name;
           player.look = profile.look;
         }
+        if(game.solo && !game.daily && attachment?.room) game.soloRoom=attachment.room;
         ws.serializeAttachment({ seat, version: action.version === 2 ? 2 : 1 });
       } else if(action.type==='react'){
         if(game.solo || action.round!==(game.round??1) || !['👏','🤝','🔥','😮','👍'].includes(action.icon) || now-(attachment.reactAt||0)<2500) return;
@@ -173,13 +183,24 @@ export class RaceRoom {
       }
       const batch=!finishedBefore && game.winner!==null && game.players.some(p=>p.profile)
         ? records(game,this.ctx.id.toString()) : [];
-      if(batch.length) {
-        rows['results:'+(game.round??1)]=batch;
+      // Queue only the bookmark. The board and undo history stay in this room.
+      if(game.soloRoom && game.players[0].profile && !finishedBefore &&
+          ((action.type==='join' && !game.indexed) || game.winner!==null)){
+        game.indexed=true;
+        rows.bookmark={player:game.players[0].profile,room:game.soloRoom,
+          created:game.created ?? 0,finished:game.winner!==null};
+      }
+      if(batch.length || rows.bookmark) {
+        if(batch.length) rows['results:'+(game.round??1)]=batch;
         await this.ctx.storage.transaction(async tx=>{
           await tx.put(rows);
           await tx.setAlarm(Date.now()+100);
         });
       } else await this.ctx.storage.put(rows);
+      if(rows.bookmark){
+        try { await this.publishBookmark(rows.bookmark); }
+        catch { /* The storage alarm retries failed deliveries. */ }
+      }
       for (const peer of this.ctx.getWebSockets()) {
         if(peer.readyState===1 && peer.deserializeAttachment()?.watch){
           if(!game.ticket) peer.close(1000,'Watching ended');
@@ -191,7 +212,17 @@ export class RaceRoom {
       }
     });
   }
+  async publishBookmark(bookmark) {
+    const response=await directory(this.env).fetch('https://internal/solo-save',{method:'POST',body:JSON.stringify(bookmark)});
+    if(!response.ok) throw new Error('Save delivery failed');
+    await this.ctx.storage.transaction(async tx=>{
+      const pending=await tx.get('bookmark');
+      if(pending?.finished===bookmark.finished) await tx.delete('bookmark');
+    });
+  }
   async alarm() {
+    const bookmark=await this.ctx.storage.get('bookmark');
+    if(bookmark) await this.publishBookmark(bookmark);
     const batches=await this.ctx.storage.list({prefix:'results:'});
     for(const [key,batch] of batches) {
       const response=await directory(this.env).fetch('https://internal/record',{method:'POST',body:JSON.stringify(batch)});
