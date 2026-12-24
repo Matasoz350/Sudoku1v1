@@ -1,8 +1,19 @@
 import {readFileSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
-import {colors,topics} from '../docs/learn/course.mjs';
+import {colors,topics,pos,analyze,recognition} from '../docs/learn/course.mjs';
 const data=JSON.parse(readFileSync(new URL('../docs/learn/positions.json',import.meta.url)));
+test('lesson coordinates use columns a–i and rows 1–9 throughout the course',()=>{
+  for(let i=0;i<81;i++)assert.equal(pos(i),'abcdefghi'[i%9]+(1+Math.floor(i/9)));
+  for(const [t,lessons] of data.entries())for(const exercise of lessons){
+    const info=analyze(t,exercise);
+    const hunt=recognition(t,exercise,info.c);
+    const text=[info.focus,info.hint,info.proof,hunt?.prompt].join(' ');
+    assert.doesNotMatch(text,/R\dC\d|column \d/);
+  }
+  assert.match(analyze(1,data[1][2]).hint,/row 7, column a, box 7/);
+});
+
 // Exercise actual click handlers against a minimal DOM in this isolated test process.
 test('players can practice, retry, trace and complete the entire lesson path',async()=>{
 const nodes={};
@@ -34,6 +45,8 @@ Object.assign(globalThis,{
 });
 await import('../docs/learn/learn.mjs');
 await new Promise(r=>setImmediate(r));
+assert.equal(nodes.cols.children.map(c=>c.textContent).join(''),'abcdefghi');
+assert.equal(nodes.rows.children.map(c=>c.textContent).join(''),'123456789');
 assert.equal(nodes.trail.children.length,16);
 for(const route of nodes.trail.children){
   assert.equal(route.children.length,11);
@@ -69,6 +82,11 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  systemReduce=t===3;
  events.storage({key:'duel-reduce'});
  if(n%4===0)press(nodes['stone'+(t*10+n/4)]);
+ if(t===1&&n===2){
+   assert.equal(mood.textContent,'Which digit fits a7?');
+   assert.equal(nodes.task.textContent,'Place a digit at a7.');
+   assert.equal(board.children[54]['aria-label'],'a7 empty');
+ }
  if(nodes.task.textContent.startsWith("Tap the pattern")){
    const before=db['duel-lessons-v1:guest'];
    press(board.children.find((b,j)=>!b.disabled&&!o.p.includes(j)));

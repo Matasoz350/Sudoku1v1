@@ -1,4 +1,4 @@
-import {analyze,recognition,topics,levels,colors,cells,digits,pos,sees,row,col} from './course.mjs';
+import {analyze,recognition,topics,levels,colors,cells,digits,columns,pos,sees,row,col} from './course.mjs';
 
 const $=id=>document.getElementById(id);
 function make(tag,cls='',text=''){
@@ -333,7 +333,7 @@ function render(){
   $('notes').hidden=topic===0;
   $('notes').textContent=showAll?'Focus view':'All notes';
   $('notes').setAttribute('aria-pressed',String(showAll));
-  $('legend').textContent=hunt?'Blue = search area · Teal = found':trace?'Purple = assumed · Gold = next':topic<=2?'Blue = focus area':showPattern?'Teal = pattern'+(q.tap?'':' · Gold = target'):'Gold = target · R = row · C = column';
+  $('legend').textContent=hunt?'Blue = search area · Teal = found':trace?'Purple = assumed · Gold = next':topic<=2?'Blue = focus area':showPattern?'Teal = pattern'+(q.tap?'':' · Gold = target'):'Gold = target';
   const givenDigits=trace?new Map(path.slice(0,step)):new Map();
   const cut=finished&&!info.place&&!trace&&!hunt;
   const board=cells.map(i=>{
@@ -402,7 +402,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){backToMap();return;}
   if(phase==='ask'&&!challenge().tap&&/^[1-9]$/.test(e.key))respond(+e.key);
 });
-for(const k of ['rows','cols'])for(const v of digits)$(k).append(make('span','',v));
+for(const letter of columns)$('cols').append(make('span','',letter));
+for(const number of digits)$('rows').append(make('span','',number));
 window.addEventListener('online',sync);
 window.addEventListener('storage',e=>{
   if(!e.key||e.key==='duel-reduce')preferences();
