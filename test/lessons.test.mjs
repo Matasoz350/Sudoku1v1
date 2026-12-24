@@ -127,8 +127,14 @@ test('lesson progress merges across sessions and stays private to the player',as
   assert.equal((await api('lessons',{levels})).status,401);
   assert.equal((await api('lessons',{levels:[1,5]},pc)).status,400);
   levels[0]=4;await push(pc);
-  levels[0]=1;levels[159]=3;
+  levels[0]=1;levels[150]=3;
   const expected=[...levels];expected[0]=4;
+  // Any technique can be started. An isolated update for a later level is locked.
+  levels[4]=4;levels[159]=3;
+  assert.deepEqual(await push(phone),expected);
+  // A device can submit consecutive offline completions in a single sync.
+  levels.fill(4,150,159);
+  expected.fill(4,150,159);expected[159]=3;
   assert.deepEqual(await push(phone),expected);
   levels.fill(0);
   assert.deepEqual(await push(pc),expected);

@@ -10,7 +10,7 @@ button,a{background:#ffffff14;min-height:44px;border:0;border-radius:13px;font-w
 button:disabled{cursor:default}
 button:not(:disabled):active,a:active{translate:0 2px}
 button:focus,a:focus,summary:focus{outline:none}
-:is(button:not(.cell),a,summary):focus-visible{text-decoration:underline;text-underline-offset:.2em;filter:brightness(1.25)}
+:is(button:not(.cell),a,summary):focus-visible{filter:brightness(1.25)}
 .square:focus-visible{background:var(--tone);color:var(--ink)}
 svg{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .owl{width:75px;height:auto;aspect-ratio:96/100;flex:none;stroke:none}
@@ -51,7 +51,10 @@ h1 svg{color:var(--tone);width:27px;height:27px}
 .stone.done:before,.stone.next:before{background:linear-gradient(135deg,color-mix(in srgb,var(--tone),white 33%),var(--tone));box-shadow:7px 7px color-mix(in srgb,var(--tone) 55%,#0b1725),inset 2px 2px #fffa,0 0 26px color-mix(in srgb,var(--tone) 36%,transparent)}
 .stone.done,.stone.next{color:#102433}
 .stone.next:after{content:"Next";position:absolute;bottom:90%;font-size:.77rem;border-radius:8px;padding:4px 12px;background:white;color:#112336;box-shadow:0 4px 16px #09142370}
-.stone:hover:before{filter:brightness(1.3)}
+.stone:enabled:hover:before{filter:brightness(1.3)}
+.stone:disabled{opacity:.62;-webkit-text-fill-color:currentColor}
+.stone:disabled:after{content:"";position:absolute;left:calc(50% + .82em);width:13px;height:15px;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath d='M4 8V6a4 4 0 0 1 8 0v2' stroke='black' stroke-width='2' fill='none'/%3E%3Crect x='1' y='7' width='14' height='10' rx='2'/%3E%3C/svg%3E") center/contain no-repeat}
 footer{padding:16px max(16px,calc(50% - 270px)) max(22px,env(safe-area-inset-bottom));background:#101924;border-top:1px solid var(--line)}
 #topic{display:block;font-size:1.1rem;letter-spacing:-.02em}
 #go{flex:0 0 44%}

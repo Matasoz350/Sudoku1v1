@@ -152,7 +152,15 @@ export class PlayerDirectory {
       // Merge per level so a device returning from offline play cannot reset another.
       const existing=this.rows('SELECT levels FROM lessons WHERE player=?',id)[0];
       const prior=existing?JSON.parse(existing.levels):[];
-      const levels=input.map((v,i)=>Math.max(v,prior[i]??0));
+      // Keep older out-of-order saves, but only accept new progress up to
+      // the first unfinished level of each technique, including offline batches.
+      const levels=Array.from({length:input.length},(_,i)=>prior[i]??0);
+      for(let first=0;first<levels.length;first+=10){
+        for(let i=first;i<first+10;i++){
+          levels[i]=Math.max(levels[i],input[i]);
+          if(levels[i]<4)break;
+        }
+      }
       if(levels.some((v,i)=>v>(prior[i]??0)))
         this.sql.exec('INSERT OR REPLACE INTO lessons VALUES(?,?)',id,JSON.stringify(levels));
       return Response.json({levels},{headers:{'Cache-Control':'no-store'}});

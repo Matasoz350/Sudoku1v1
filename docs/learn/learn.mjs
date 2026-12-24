@@ -18,17 +18,30 @@ window.addEventListener('pageshow',preferences);
 async function sound(cue){
   if(localStorage.getItem('duel-sound')==='off')return;
   try{
-    if(cue==='complete'){
-      const chime=$('chime');
+    if(cue==='complete'||cue==='solved'){
+      const chime=$(cue==='complete'?'chime':'solvedCue');
+      if(cue==='complete')$('solvedCue').pause();
       chime.currentTime=0;
       await chime.play();
     }else{
       // Run inside the tap or key event, including the first answer on Safari.
-      await boardAudio.unlock();
+      const ready=boardAudio.unlock();
+      if(ready)await ready;
       boardAudio.play(cue);
     }
   }catch{ /* Audio permissions must never interrupt a lesson. */ }
 }
+const controls='button:enabled, a[href], summary';
+document.addEventListener('pointerdown',event=>{
+  if(event.target.closest(controls)&&localStorage.getItem('duel-sound')!=='off'){
+    try{boardAudio.unlock();}catch{ /* Try again on click. */ }
+  }
+},{capture:true});
+// The main game uses the correct tap for controls. Answers have their own feedback.
+document.addEventListener('click',event=>{
+  const control=event.target.closest(controls);
+  if(control&&!control.closest('#board, #pad'))sound('correct');
+},{capture:true});
 function celebrate(){
   sound('complete');
   const layer=$('confetti');
@@ -80,6 +93,10 @@ async function sync(){
     if(needsSync){needsSync=false;sync();}
   }
 }
+// Replays and the first unfinished level are available independently per technique.
+function unlocked(i){
+  return i>=0&&i<saved.length&&saved.slice(i-i%10,i).every(v=>v===4);
+}
 function next(t){
   const first=t*10;
   const found=saved.findIndex((v,i)=>i>=first&&i<first+10&&v<4);
@@ -129,10 +146,11 @@ function paintMap(recenter=true){
     route.append(heading);
     for(let n=9;n>=0;n--){
       const i=10*t+n,way=make('div','way');
-      const lane=[-1,0,1,0][n%4],complete=saved[i]===4;
+      const lane=[-1,0,1,0][n%4],locked=!unlocked(i),complete=!locked&&saved[i]===4;
       const stone=button(complete?'✓':String(n+1),()=>openLevel(i),'stone'+(complete?' done':next(t)===i?' next':''));
       stone.id='stone'+i;stone.style.setProperty('--offset',lane);
-      stone.setAttribute('aria-label',topics[t][0]+', level '+(n+1)+', '+saved[i]+' of 4 complete');
+      stone.disabled=locked;
+      stone.setAttribute('aria-label',topics[t][0]+', level '+(n+1)+', '+(locked?'locked':saved[i]+' of 4 complete'));
       way.append(stone);
       route.append(way);
     }
@@ -170,7 +188,7 @@ $('trail').onscroll=()=>{
   if(t>=0&&15-t!==topic)chapter(15-t);
 };
 function openLevel(i,historyEntry=true){
-  if(!bank)return;
+  if(!bank||!unlocked(i))return;
   if(historyEntry && !active)history.pushState({lesson:true},'','#play');
   active=true;manual=true;level=i;topic=Math.floor(i/10);tone(topic);
   $('title').textContent=topics[topic][0];
@@ -255,6 +273,7 @@ function respond(value){
   if(!valid){phase='wrong';wrong=[i,v];render();return;}
   result=[i,v];phase='solved';
   if(!tracing()){
+    sound('solved');
     saved[level]=Math.max(saved[level],id%4+1);
     persist();sync();
   }
@@ -348,10 +367,12 @@ function render(){
     if(wrong?.[0]===i)cell.classList.add('miss');
     if(selected)cell.classList.add('hit');
     const digit=given||givenDigits.get(i)||(selected&&(info.place||trace)?answer:0);
+    // A single pencil mark would give away the requested placement.
+    const hideSingle=!finished&&!q.tap&&i===q.i&&(info.place||trace)&&notes.length===1;
     if(digit)cell.textContent=digit;
     else if(topic===2&&!showAll&&!assisted){
       if(base<3&&info.region.includes(i)&&!notes.includes(d[0]))cell.classList.add('blocked');
-    }else if(showAll||topic>2||topic===2&&assisted||topic===1&&hint){
+    }else if(!hideSingle&&(showAll||topic>2||topic===2&&assisted||topic===1&&hint)){
       cell.classList.add('notes');
       for(const v of notes){
         if(!showAll&&topic===2&&!info.region.includes(i))continue;
@@ -363,7 +384,7 @@ function render(){
         cell.append(note);
       }
     }
-    cell.setAttribute('aria-label',pos(i)+(digit?' digit '+digit:topic<3&&!showAll?' empty':' notes '+notes.join(', ')));
+    cell.setAttribute('aria-label',pos(i)+(digit?' digit '+digit:hideSingle||topic<3&&!showAll?' empty':' notes '+notes.join(', ')));
     return cell;
   });
   $('board').replaceChildren(...board);

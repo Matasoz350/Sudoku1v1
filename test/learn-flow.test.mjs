@@ -33,13 +33,15 @@ class Element {
 for(const [,id] of readFileSync(new URL('../docs/learn/index.html',import.meta.url),'utf8').matchAll(/id="(.*?)"/g))nodes[id]=new Element(id);
 const db={'duel-appearance':'purple'};
 const cues=[],events={};
-let chimes=0,systemReduce=false;
+let chimes=0,solves=0,systemReduce=false;
+nodes.solvedCue.play=()=>{solves++;};
+nodes.solvedCue.pause=()=>{};
 nodes.chime.play=()=>{chimes++;};
 Object.assign(globalThis,{
  localStorage:{getItem:k=>db[k],setItem:(k,v)=>db[k]=v},
  boardAudio:{unlock(){},play(cue){cues.push(cue);}},
  window:{scrollTo(){},addEventListener(name,fn){events[name]=fn;},matchMedia:()=>({matches:systemReduce})},
- document:{getElementById:k=>nodes[k],createElement:k=>new Element(k),createElementNS:(_,k)=>new Element(k),documentElement:new Element(),addEventListener(){}},
+ document:{getElementById:k=>nodes[k],createElement:k=>new Element(k),createElementNS:(_,k)=>new Element(k),documentElement:new Element(),addEventListener(name,fn){events[name]=fn;}},
  fetch:async()=>({ok:true,json:async()=>data}),
  location:{},history:{pushState(){},replaceState(){}}
 });
@@ -70,6 +72,22 @@ for(const theme of ['forest','midnight','mono','purple','cherry','black','sunset
 }
 const press=b=>{assert.ok(b&&!b.disabled);b.onclick();};
 const {pad,board,actions,mood}=nodes;
+// The delegated click runs before handlers replace the clicked element.
+const click=control=>events.click({target:{closest:()=>control}});
+click({closest:()=>null});
+await Promise.resolve();
+assert.deepEqual(cues.splice(0),['correct']);
+click({closest:()=>board});
+click({closest:()=>pad});
+db['duel-sound']='off';
+click({closest:()=>null});
+await Promise.resolve();
+assert.deepEqual(cues,[]);
+db['duel-sound']='on';
+for(let i=0;i<160;i++)assert.equal(nodes['stone'+i].disabled,i%10!==0);
+nodes.stone4.onclick();
+assert.equal(nodes.title.textContent,undefined);
+assert.match(nodes.stone4['aria-label'],/locked/);
 let steps=0,searches=0;
 press(nodes.menu);assert.equal(nodes.courseList.children.length,16);press(nodes.courseList.children[3]);
 assert.equal(nodes.topic.textContent,'Pointing Pair');
@@ -81,7 +99,24 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  db['duel-reduce']=reduce?'on':'off';
  systemReduce=t===3;
  events.storage({key:'duel-reduce'});
- if(n%4===0)press(nodes['stone'+(t*10+n/4)]);
+ if(n%4===0){
+   const index=t*10+n/4;
+   if(n<36)assert.equal(nodes['stone'+(index+1)].disabled,true);
+   if(n>0)assert.equal(nodes['stone'+(index-1)].disabled,false);
+   press(nodes['stone'+index]);
+ }
+ if(t===1){
+   press(nodes.notes);
+   assert.equal(board.children[o.x].children.length,0);
+   assert.equal(board.children[o.x]['aria-label'],pos(o.x)+' empty');
+   assert.ok(board.children.some(cell=>cell.children.length>0));
+   press(nodes.notes);
+ }
+ if(t===2){
+   press(nodes.notes);
+   assert.ok(board.children[o.x].children.length>1);
+   press(nodes.notes);
+ }
  if(t===1&&n===2){
    assert.equal(mood.textContent,'Which digit fits a7?');
    assert.equal(nodes.task.textContent,'Place a digit at a7.');
@@ -98,7 +133,8 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    assert.ok(!nodes.task.textContent.startsWith("Tap the pattern"));
  }
  const follow=t===14?o.p.map((i,j)=>[i,o.d[j+1]]).slice(1):o.f?o.f.flatMap(path=>path.slice(1)):[];
- for(const [i,v] of [...follow,[o.x,o.a[0]]]){
+ const moves=[...follow,[o.x,o.a[0]]];
+ for(const [step,[i,v]] of moves.entries()){
    assert.ok(nodes.round.textContent.endsWith((n%4+1)+'/4'));
    assert.equal(board.children.length,81);
    if(n%4===0){
@@ -117,6 +153,8 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    if(mute)assert.equal(cues.length,0);
    else assert.equal(cues.at(-1),'correct');
    cues.length=0;
+   assert.equal(solves,!mute&&step===moves.length-1?1:0);
+   solves=0;
    assert.match(mood.textContent,/Correct/);
    assert.ok(board.children[i].className.includes('hit'));
    press(actions.children[0]);steps++;
