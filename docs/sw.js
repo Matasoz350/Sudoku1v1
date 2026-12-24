@@ -1,5 +1,5 @@
-const version='duel-solo-2';
-const assets=['./learn/','./learn/index.html','./learn/learn.mjs','./learn/learn.css','./learn/positions.json','./learn/course.mjs','./','./index.html','./style.css','./studio.css','./extras.css','./config.js','./game.js','./lesson.js','./profiles.js','./sounds.js','./extras.js','./engine.mjs','./puzzles.mjs','./icons/duel-180.png'];
+const version='duel-solo-3';
+const assets=['./learn/complete.mp3','./learn/','./learn/index.html','./learn/learn.mjs','./learn/learn.css','./learn/positions.json','./learn/course.mjs','./','./index.html','./style.css','./studio.css','./extras.css','./config.js','./game.js','./lesson.js','./profiles.js','./sounds.js','./extras.js','./engine.mjs','./puzzles.mjs','./icons/duel-180.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(assets))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith('duel-solo-')&&key!==version)await caches.delete(key);

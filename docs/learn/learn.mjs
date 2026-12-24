@@ -8,6 +8,45 @@ function button(label,fn,cls=''){
   const n=make('button',cls,label);n.onclick=fn;return n;
 }
 const tone=t=>document.documentElement.style.setProperty('--tone',colors[t]);
+function preferences(){
+  const root=document.documentElement;
+  root.dataset.appearance=localStorage.getItem('duel-appearance')||'forest';
+  root.dataset.still=String(localStorage.getItem('duel-reduce')==='on');
+  if(root.dataset.still==='true')$('confetti').replaceChildren();
+}
+preferences();
+window.addEventListener('pageshow',preferences);
+async function sound(cue){
+  if(localStorage.getItem('duel-sound')==='off')return;
+  try{
+    if(cue==='complete'){
+      const chime=$('chime');
+      chime.currentTime=0;
+      await chime.play();
+    }else{
+      // Run inside the tap or key event, including the first answer on Safari.
+      await boardAudio.unlock();
+      boardAudio.play(cue);
+    }
+  }catch{ /* Audio permissions must never interrupt a lesson. */ }
+}
+function celebrate(){
+  sound('complete');
+  const layer=$('confetti');
+  layer.replaceChildren();
+  if(document.documentElement.dataset.still==='true'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  for(let i=0;i<32;i++){
+    const dot=make('i');
+    dot.style.left=(i+Math.random())*100/32+'%';
+    dot.style.background=['#ffc747','#55c4ff','#fe7096','#52d8a6'][i%4];
+    dot.style.animationDuration=1300+Math.random()*800+'ms';
+    dot.style.animationDelay=Math.random()*250+'ms';
+    dot.style.setProperty('--drift',(Math.random()-.5)*72+'px');
+    dot.onanimationend=()=>dot.remove();
+    layer.append(dot);
+  }
+}
+$('finish').addEventListener('close',()=>$('confetti').replaceChildren());
 const profile=localStorage.getItem('sudoku-profile-code');
 const slot='duel-lessons-v1:'+(profile||'guest');
 const saved=Array(160).fill(0);
@@ -96,10 +135,6 @@ function paintMap(recenter=true){
       stone.id='stone'+i;stone.style.setProperty('--offset',lane);
       stone.setAttribute('aria-label',topics[t][0]+', level '+(n+1)+', '+saved[i]+' of 4 complete');
       way.append(stone);
-      if(n%2===0){
-        const ghost=make('div','ghost',String(1+(n*2+t)%9));
-        ghost.style.setProperty('--offset',-lane);ghost.setAttribute('aria-hidden','true');way.append(ghost);
-      }
       route.append(way);
     }
     routes.push(route);
@@ -203,7 +238,9 @@ function respond(value){
   if(!active||phase!=='ask')return;
   const q=challenge(),i=q.tap?value:q.i,v=q.tap?q.v:value;
   if(hunt){
-    if(hunt.targets.includes(i)){
+    const matches=hunt.targets.includes(i);
+    sound(matches?'correct':'incorrect');
+    if(matches){
       found.add(i);
       if(found.size===hunt.targets.length){
         hunt=null;
@@ -215,6 +252,7 @@ function respond(value){
     render();return;
   }
   const valid=tracing()?v===q.v:info.answers.some(([j,ds])=>j===i&&ds.includes(v));
+  sound(valid?'correct':'incorrect');
   if(!valid){phase='wrong';wrong=[i,v];render();return;}
   result=[i,v];phase='solved';
   if(!tracing()){
@@ -236,6 +274,7 @@ function advance(){
   $('nextLevel').hidden=last&&saved.every(v=>v===4);
   $('nextLevel').textContent=level%10===9&&!last?topics[topic+1][0]+' →':'Next lesson →';
   $('finish').showModal();
+  celebrate();
 }
 $('nextLevel').onclick=()=>{$('finish').close();openLevel(level===159?current():level+1,false);};
 $('return').onclick=backToMap;
@@ -363,6 +402,7 @@ document.addEventListener('keydown',e=>{
 for(const k of ['rows','cols'])for(const v of digits)$(k).append(make('span','',v));
 window.addEventListener('online',sync);
 window.addEventListener('storage',e=>{
+  if(!e.key||e.key==='duel-appearance'||e.key==='duel-reduce')preferences();
   if(e.key==='sudoku-profile-code'&&localStorage.getItem('sudoku-profile-code')!==profile)location.reload();
   if(e.key===slot){readLocal();if(!active)paintMap(false);}
 });

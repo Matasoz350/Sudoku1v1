@@ -18,7 +18,13 @@ export const topics=[
   ['Forcing Chain','Test both possibilities','Start with a two-note cell. Follow each possibility separately. If both paths force the same number in the same square, that number must be right.']
 ];
 export const levels=['First look','Follow the clues','Find the pattern','Change direction','Read the notes','Link the clues','Fewer highlights','Independent practice','Precision round','Final challenge'];
-export const colors=['#48edc9','#abeb68','#ffab61','#a79aff','#67ceff','#f88cb9','#ffd669','#78e6a2','#779fff','#ff997d','#4de3e2','#f6a4ef','#9be16b','#ffc065','#be9aff','#62e2fc'];
+// Alternate warm and cool paths, with a different accent for each technique.
+export const colors=[
+  '#22edbf','#ff745f','#78a2ff','#ffdb37',
+  '#e58aff','#8be438','#ff62a3','#48d6ff',
+  '#ffa12f','#9984ff','#42d970','#ff91da',
+  '#b9edff','#ff526d','#e4fb60','#ffc69e'
+];
 export const cells=Array.from({length:81},(_,i)=>i);
 export const digits=[1,2,3,4,5,6,7,8,9];
 export const row=i=>Math.floor(i/9), col=i=>i%9, box=i=>3*Math.floor(i/27)+Math.floor(i%9/3);

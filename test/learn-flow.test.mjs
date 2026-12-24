@@ -19,10 +19,14 @@ class Element {
   close(){this.open=false;}
 }
 for(const [,id] of readFileSync(new URL('../docs/learn/index.html',import.meta.url),'utf8').matchAll(/id="(.*?)"/g))nodes[id]=new Element(id);
-const db={};
+const db={'duel-appearance':'purple'};
+const cues=[],events={};
+let chimes=0,systemReduce=false;
+nodes.chime.play=()=>{chimes++;};
 Object.assign(globalThis,{
  localStorage:{getItem:k=>db[k],setItem:(k,v)=>db[k]=v},
- window:{scrollTo(){},addEventListener(){}},
+ boardAudio:{unlock(){},play(cue){cues.push(cue);}},
+ window:{scrollTo(){},addEventListener(name,fn){events[name]=fn;},matchMedia:()=>({matches:systemReduce})},
  document:{getElementById:k=>nodes[k],createElement:k=>new Element(k),createElementNS:(_,k)=>new Element(k),documentElement:new Element(),addEventListener(){}},
  fetch:async()=>({ok:true,json:async()=>data}),
  location:{},history:{pushState(){},replaceState(){}}
@@ -30,6 +34,16 @@ Object.assign(globalThis,{
 await import('../docs/learn/learn.mjs');
 await new Promise(r=>setImmediate(r));
 assert.equal(nodes.trail.children.length,16);
+for(const route of nodes.trail.children){
+  assert.equal(route.children.length,11);
+  for(const way of route.children.slice(1))assert.equal(way.children.length,1);
+}
+assert.equal(document.documentElement.dataset.appearance,'purple');
+for(const theme of ['forest','midnight','mono','purple','cherry','black','sunset']){
+  db['duel-appearance']=theme;
+  events.storage({key:'duel-appearance'});
+  assert.equal(document.documentElement.dataset.appearance,theme);
+}
 const press=b=>{assert.ok(b&&!b.disabled);b.onclick();};
 const {pad,board,actions,mood}=nodes;
 let steps=0,searches=0;
@@ -37,6 +51,11 @@ press(nodes.menu);assert.equal(nodes.courseList.children.length,16);press(nodes.
 assert.equal(nodes.topic.textContent,'Pointing Pair');
 for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  const o=data[t][n];
+ const mute=t===1,reduce=t===2;
+ db['duel-sound']=mute?'off':'on';
+ db['duel-reduce']=reduce?'on':'off';
+ systemReduce=t===3;
+ events.storage({key:'duel-reduce'});
  if(n%4===0)press(nodes['stone'+(t*10+n/4)]);
  if(nodes.task.textContent.startsWith("Tap the pattern")){
    const before=db['duel-lessons-v1:guest'];
@@ -55,6 +74,8 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    if(n%4===0){
      if(!pad.hidden)press(pad.children.find((b,j)=>!o.a.includes(j+1)&&j+1!==v));
      else press(board.children.find((cell,j)=>!cell.disabled&&!o.p.includes(j)&&j!==i&&!cell.children.some(s=>s.textContent===v)&&t!==2||t===2&&!cell.disabled&&j!==o.x));
+     await Promise.resolve();
+     assert.deepEqual(cues.splice(0),mute?[]:['incorrect']);
      assert.match(mood.textContent,/Try again/);
      press(actions.children[0]);assert.match(mood.textContent,/Solution/);
      press(actions.children[0]);
@@ -62,11 +83,21 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
      press(nodes.notes);press(nodes.notes);
    }
    press(pad.hidden?board.children[i]:pad.children[v-1]);
+   await Promise.resolve();
+   if(mute)assert.equal(cues.length,0);
+   else assert.equal(cues.at(-1),'correct');
+   cues.length=0;
    assert.match(mood.textContent,/Correct/);
    assert.ok(board.children[i].className.includes('hit'));
    press(actions.children[0]);steps++;
  }
- if(n%4===3){assert.ok(nodes.finish.open);press(nodes.return);}
+ if(n%4===3){
+   assert.ok(nodes.finish.open);
+   assert.equal(chimes,mute?0:1);
+   assert.equal(nodes.confetti.children.length,reduce||systemReduce?0:32);
+   chimes=0;
+   press(nodes.return);
+ }
 }
 assert.ok(JSON.parse(db['duel-lessons-v1:guest']).every(v=>v===4));
 assert.ok(steps>900 && searches>600);

@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#101924">
 <title>Learn · Sudoku Duel</title>
 <link rel="stylesheet" href="learn.css">
+<script defer src="../sounds.js"></script>
 <script type="module" src="learn.mjs"></script>
 </head>
 <body>
@@ -38,7 +39,7 @@
 <div id="sky">
 <div class="coach"><svg class="owl" aria-hidden="true"><use href="#owl"/></svg><div class="speech" id="welcome">Preparing your lessons…</div></div>
 <div id="trail" tabindex="0" aria-label="Lesson path. Scroll up for later techniques."></div>
-<button id="center" class="square" aria-label="Find current lesson">◎</button>
+<button id="center" class="square" aria-label="Return to current lesson" title="Return to current lesson"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-7-7 7 7 7-7"/></svg></button>
 </div>
 <footer>
 <div><div class="eyebrow" id="chapter"></div><strong id="topic"></strong></div>
@@ -65,5 +66,6 @@
 <details id="rule"><summary>How it works</summary><p id="method"></p><p>R2C4 means row 2, column 4. Count boxes left to right, then down. Small numbers are notes for possible digits. Cells see each other when they share a row, column or box.</p></details>
 </section>
 </main>
-<dialog id="finish" aria-labelledby="completeTitle"><svg class="owl"><use href="#owl"/></svg><div class="eyebrow" id="doneCount"></div><h2 id="completeTitle">Level complete</h2><p id="recap"></p><button class="primary" id="nextLevel">Next lesson →</button><button id="return">Back to path</button></dialog>
+<audio id="chime" src="complete.mp3" preload="auto"></audio>
+<dialog id="finish" aria-labelledby="completeTitle"><svg class="owl"><use href="#owl"/></svg><div class="eyebrow" id="doneCount"></div><h2 id="completeTitle">Level complete</h2><p id="recap"></p><button class="primary" id="nextLevel">Next lesson →</button><button id="return">Back to path</button><div id="confetti" aria-hidden="true"></div></dialog>
 </body></html>
