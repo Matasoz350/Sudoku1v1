@@ -31,12 +31,11 @@ body:has(#home:not([hidden])) header #dailyOpen {
   align-items:center;
   gap:9px;
   margin-right:auto;
-  padding:6px 14px;
+  padding:6px 0;
   min-height:44px;
   border:0;
   border-radius:22px;
-  background:var(--panel);
-  box-shadow:var(--lift);
+  background:transparent;
   color:var(--ink);
   text-align:left;
   font-size:.84rem;
@@ -45,21 +44,13 @@ body:has(#home:not([hidden])) header #dailyOpen {
   white-space:nowrap;
   flex:none;
 }
-#dailyOpen svg { color:var(--link) }
+#dailyOpen svg { color:var(--link,var(--accent)) }
 #todayLabel { display:block; color:var(--quiet); font-size:.72rem; font-weight:550 }
 body:has(#home:not([hidden])) header #openProfile { min-width:0 }
 @media (max-width:370px) {
   body:has(#home:not([hidden])) header { gap:7px }
   body:has(#home:not([hidden])) header #openProfile { padding:4px }
   header #avatarLabel { display:none }
-}
-@media (orientation:portrait) and (max-width:680px){
- #home.game-menu .menu-art{height:clamp(128px,calc(100svh - 521px - env(safe-area-inset-top)),350px)}
- #home.game-menu:has(#continueGame:not([hidden])) .menu-art{height:clamp(98px,calc(100svh - 586px - env(safe-area-inset-top)),310px)}
-}
-@media (orientation:landscape) and (max-height:540px){
- #home.game-menu .menu-actions{gap:5px}
- #home #openCodeEntry{min-height:36px}
 }
 #race .board-top{gap:7px}
 #playOptions{min-width:36px;min-height:36px;border-radius:12px;letter-spacing:1px}

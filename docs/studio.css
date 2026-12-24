@@ -65,99 +65,166 @@ body:has(:is(#challenge,#lobby):not([hidden])) header {
 body:has(#home:not([hidden])) header #activityBell {
   margin:0;
   color:var(--ink);
-  background:var(--panel);
-  box-shadow:var(--lift);
-  width:40px;
-  height:40px;
+  background:transparent;
+  width:44px;
+  height:44px;
 }
 body:has(#home:not([hidden])) header #openProfile {
   margin:0;
   border-radius: 80px;
-  background:var(--panel);
-  padding:4px 4px 4px 15px;
-  box-shadow:var(--lift);
+  background:transparent;
+  min-height:44px;
+  padding:0;
 }
 body:has(#home:not([hidden])) #openProfile #avatarLabel { font-size:.94rem; color:var(--ink); }
 header #openProfile svg { width:32px; height:32px; }
 header #modeTitle { font:700 .93rem system-ui; letter-spacing:-.02em; }
+body:has(#home:not([hidden])) #status:empty { display:none; }
 #home.game-menu {
   min-height:calc(100svh - clamp(56px,8svh,78px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   grid-template-columns: minmax(0,1.08fr) minmax(320px,1fr);
   gap:clamp(16px,5vw,68px);
   padding:10px 0 6vh;
 }
+/* One play bar. If a save appears, New solo shares the same space. */
 #home .menu-actions {
-  background:none;
-  box-shadow:none;
-  border:0;
-  padding:0;
   width:100%;
-  max-width:460px;
+  max-width:430px;
+  min-width:0;
   justify-self:center;
-  gap:14px;
+  gap:clamp(24px,4svh,38px);
+  text-align:center;
 }
 .menu-actions h1 {
-  margin:0 0 .22em;
-  font-size:clamp(2.7rem,6.1vw,4.9rem);
+  margin:0;
+  font-size:clamp(2.7rem,6.1vw,4.7rem);
   font-weight:850;
   line-height:1.04;
   letter-spacing:-.078em;
   white-space:nowrap;
 }
 .menu-actions em { font:italic 500 1.07em Georgia,serif; color:var(--link,var(--accent)); }
-#home .menu-actions :is(#solo,#continueGame,#create,#learn).mode-card {
-  min-height:clamp(74px,10svh,96px);
-  padding:13px clamp(14px,2vw,22px);
-  background:var(--panel);
-  border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);
-  color:var(--ink);
-  border-radius:21px;
-  box-shadow:var(--lift);
-  gap:14px;
-  font-size:clamp(1.05rem,2vw,1.3rem);
-  letter-spacing:-.035em;
+#home .solo-bar, #joinRoom button[type=submit] {
+  display:flex;
+  align-items:stretch;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 83%,var(--shine)),var(--accent));
+  color:white;
+  border:0;
+  border-radius:19px;
+  box-shadow:inset 0 1px #ffffff42,0 4px color-mix(in srgb,var(--accent) 58%,black),
+    0 12px 28px -10px color-mix(in srgb,var(--accent) 56%,transparent);
 }
-#home #learn { text-decoration:none; font-weight:750; }
-#home .mode-card small {
-  display:block;
-  line-height:1.35;
-  margin-top:4px;
-  font-size:clamp(.75rem,1.15vw,.91rem);
-  font-weight:500;
-  letter-spacing:-.01em;
-  color:var(--quiet);
-}
-#home .mode-card .mode-icon {
-  width:clamp(44px,5vw,56px);
-  height:auto;
-  aspect-ratio:1;
-  color:var(--link,var(--accent));
-  background:var(--soft);
-  border-radius:30%;
-}
-#home .mode-icon svg { width:54%; height:54%; }
-:root #home .menu-actions #create.mode-card {
-  background:linear-gradient(112deg,var(--accent),var(--deep));
-  color:#fff;
-  border-color:transparent;
-  box-shadow:var(--lift);
-}
-#home #create small { color:#ffffffdb; }
-#home #create .mode-icon { color:var(--gold); background:var(--glass); }
-#home #openCodeEntry {
+#home .solo-bar button, #home .shortcuts > * {
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:8px;
+  gap:10px;
   margin:0;
-  min-height:52px;
-  border:1.5px dashed color-mix(in srgb,var(--quiet) 45%,transparent);
+  padding:0 6px;
+  border:none;
   background:transparent;
-  border-radius:17px;
+  box-shadow:none;
+  color:inherit;
+  text-decoration:none;
+  border-radius:16px;
+  font:750 clamp(1.05rem,4.8vw,1.26rem)/1.2 system-ui,sans-serif;
+  letter-spacing:-.025em;
+}
+#home .solo-bar button {
+  flex:1;
+  min-height:clamp(58px,8svh,70px);
+}
+.solo-bar svg { width:1.08em; height:1.08em; flex:none; }
+.solo-bar .new-game { display:none; }
+#continueGame:not([hidden]) + #solo > :not(.new-game) { display:none; }
+#home #continueGame:not([hidden]) + #solo {
+  flex:0 0 36%;
+  font-size:clamp(.88rem,3.8vw,1rem);
+  position:relative;
+  border-radius:0 19px 19px 0;
+  background:#ffffff0d;
+}
+#continueGame:not([hidden]) + #solo::before {
+  content:"";
+  position:absolute;
+  left:0;
+  height:52%;
+  width:1px;
+  background:#ffffff59;
+}
+#continueGame:not([hidden]) + #solo .new-game { display:flex; align-items:center; gap:5px; }
+#home .shortcuts {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  color:var(--ink);
+}
+#home .shortcuts > * {
+  flex-direction:column;
+  min-height:76px;
+  font-size:clamp(.85rem,3.7vw,1rem);
+  font-weight:650;
+  position:relative;
+}
+.shortcuts > * + *::before {
+  content:"";
+  position:absolute;
+  left:0;
+  height:46%;
+  width:1px;
+  background:color-mix(in srgb,var(--ink) 15%,transparent);
+}
+.shortcuts svg {
+  width:32px;
+  height:32px;
   color:var(--link,var(--accent));
 }
+:root:not([data-appearance=mono]) #create svg { color:#ce7216; }
+:root:not([data-appearance=mono]) #learn svg { color:#088372; }
+:root:is([data-appearance=purple],[data-appearance=midnight],[data-appearance=black]) #create svg { color:var(--gold); }
+:root:is([data-appearance=purple],[data-appearance=midnight],[data-appearance=black]) #learn svg { color:#58dfc2; }
+#home :is(button,a,input):focus-visible,body:has(#home:not([hidden])) header button:focus-visible {
+  outline:3px solid var(--link,var(--accent));
+  outline-offset:3px;
+}
+
+/* Room entry stays off the path until the player asks to join. */
+#joinDialog {
+  width:min(92vw,390px);
+  max-height:90dvh;
+  padding:clamp(18px,5vw,26px);
+  color:var(--ink);
+}
+#joinDialog::backdrop { background:#07071ab5; backdrop-filter:blur(7px); }
+#joinRoom { display:grid; grid-template-columns:1fr auto; align-items:center; gap:14px; }
+#joinTitle { font-size:1.52rem; letter-spacing:-.045em; margin:0; }
+#closeCodeEntry { display:grid; place-items:center; width:44px; height:44px; background:none; border:0; padding:0; color:var(--quiet); border-radius:50%; }
+#joinRoom label, #joinRoom input, #joinRoom button[type=submit] { grid-column:1/-1; }
+#joinRoom label { color:var(--quiet); font-size:.94rem; line-height:1.4; }
+#joinRoom #codeInput {
+  width:100%;
+  min-width:0;
+  padding:15px 6px;
+  font:700 1.3rem/1.2 system-ui,sans-serif;
+  color:var(--ink);
+  background:var(--soft);
+  border:1px solid var(--line);
+  border-radius:14px;
+  text-align:center;
+  text-transform:uppercase;
+  letter-spacing:.13em;
+}
+#codeInput::placeholder { color:var(--quiet); opacity:1; text-transform:none; letter-spacing:0; font-weight:500; font-size:1rem; }
+#joinRoom button[type=submit] {
+  justify-content:center;
+  align-items:center;
+  gap:10px;
+  font-weight:750;
+  border-radius:14px;
+  min-height:50px;
+  margin:5px 0;
+}
 /* Nine sculpted tiles, with a raised center piece */
-#home .menu-art, #home:has(#continueGame:not([hidden])) .menu-art {
+#home .menu-art {
   display:block;
   padding:0;
   background:none;
@@ -234,22 +301,22 @@ header #modeTitle { font:700 .93rem system-ui; letter-spacing:-.02em; }
     padding:0 0 20px;
     gap:clamp(8px,2vh,18px);
   }
-  #home .menu-art { height:clamp(138px,calc(100svh - 440px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),380px); }
-  #home:has(#continueGame:not([hidden])) .menu-art { height:clamp(115px,calc(100svh - 520px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),325px); }
-  .menu-actions h1 { font-size:clamp(2.4rem,12.4vw,4.2rem); text-align:center; }
-  #home .menu-actions { gap:11px; }
-  #home .menu-actions :is(#solo,#continueGame,#create,#learn).mode-card { padding:11px 14px; gap:11px; min-height:68px; }
-  #home .menu-actions #continueGame.mode-card { min-height:54px; padding-block:6px; }
-  #home .menu-actions #continueGame .mode-icon { width:38px; }
+  #home .menu-art { height:clamp(110px,calc(100svh - 365px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),365px); }
+  .menu-actions h1 { font-size:clamp(2.4rem,12.4vw,4.2rem); }
+  #home .menu-actions { width:94%; gap:clamp(20px,3.8svh,32px); }
 }
 @media (orientation:landscape) and (max-height:540px) {
-  #home.game-menu { grid-template-columns:1fr minmax(275px,1.3fr); gap:8px; padding:4px 0 10px; }
-  #home .menu-actions { gap:8px; }
-  .menu-actions h1 { font-size:2rem; margin:0; }
-  #home .mode-card small { display:none; }
-  #home .menu-actions :is(#solo,#continueGame,#create,#learn).mode-card { min-height:48px; padding:6px 12px; }
-  #home .mode-card .mode-icon { width:34px; }
-  #home #openCodeEntry { min-height:42px; }
+  #home.game-menu { grid-template-columns:minmax(0,1fr) minmax(270px,1.3fr); gap:12px; padding:4px 0 10px; }
+  #home .menu-actions { gap:14px; }
+  .menu-actions h1 { font-size:2rem; }
+  #home .solo-bar button { min-height:48px; }
+  #home .shortcuts > * { min-height:60px; gap:5px; font-size:.84rem; }
+  #home .shortcuts svg { width:26px; height:26px; }
+}
+@media (max-width:360px), (orientation:landscape) and (max-height:540px) {
+  #home .solo-bar button { font-size:.98rem; gap:6px; }
+  #home #continueGame:not([hidden]) + #solo { font-size:.83rem; }
+  #home .shortcuts > * { padding-inline:2px; }
 }
 
 /* Setup and room */
@@ -552,10 +619,9 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   :root body #pad button:enabled:active { transform:translateY(2px) scale(.93); transition-duration:45ms; }
   :is(#challenge,#lobby,#race):not([hidden]), #home .menu-actions > *,dialog[open]:not(#profilePanel),
   #profileMenu:not([hidden]) .profile-major button,#profileMenu:not([hidden]) .profile-minor,
-  #profileContent .stat-metrics div,#joinRoom:not([hidden]) { animation:arrive .36s var(--ease) backwards; }
-  #home .menu-actions #solo,#profileMenu .profile-major button:nth-child(2) { animation-delay:.05s; }
-  #home .menu-actions #create,#profileMenu .profile-minor { animation-delay:.1s; }
-  #home .room-entry { animation-delay:.15s; }
+  #profileContent .stat-metrics div { animation:arrive .36s var(--ease) backwards; }
+  #home .solo-bar,#profileMenu .profile-major button:nth-child(2) { animation-delay:.05s; }
+  #home .shortcuts,#profileMenu .profile-minor { animation-delay:.1s; }
   #home .poster-space { animation:arrive .6s var(--ease) backwards; }
   #home #poster { animation:hover-block 5s ease-in-out infinite; }
   /* Sweep diagonally from the 2 to the 8. */
@@ -566,7 +632,7 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   #home #poster span:nth-child(9) { animation-delay:.64s; }
   #home .spark { animation:twinkle 3s ease-in-out infinite alternate; }
   #home .spark:last-child { animation-delay:-2s; }
-  .mode-card::after { transition:translate .22s; }
+  #home .shortcuts svg { transition:transform .2s var(--ease); }
   #challengeTabs [aria-pressed=true] svg,.setup-choices input:checked + span,
   #race .tools [aria-pressed=true] svg,#lobby:not(.starting) [data-state=ready] .avatar,
   #lobby:not(.starting) #opponentCard[data-state=joined] .avatar { animation:pop-in .35s var(--ease); }
@@ -591,10 +657,10 @@ dialog[open] .buttons :is(button,a),#result[open] a { border-radius:14px; justif
   #race #pad button.complete { animation:pop-in .26s var(--ease); }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  #home .mode-card:hover,.setup-choices label:hover span,#profileMenu .profile-major button:hover,
+  .setup-choices label:hover span,#profileMenu .profile-major button:hover,
   .buttons button:enabled:hover,#pad button:enabled:hover { transform:translateY(-3px); }
-  .mode-card:hover::after { translate:4px; }
-  #home #openCodeEntry:hover { background:var(--panel); }
+  #home .shortcuts > :hover svg { transform:translateY(-3px); }
+  #home .solo-bar button:hover { background:#ffffff17; }
 }
 @keyframes arrive {
   from { opacity:0; transform:translateY(13px); }

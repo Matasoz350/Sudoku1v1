@@ -104,19 +104,14 @@ function screen(id) {
   for (const name of ['home','challenge','soloLoading','lobby','race']) $(name).hidden = id !== name;
 }
 function closeCodeEntry() {
-  $('codeInput')?.remove();
-  $('joinRoom').hidden = true;
-  $('openCodeEntry').hidden = false;
-  $('openCodeEntry').setAttribute('aria-expanded','false');
+  $('joinDialog').close();
 }
-$('openCodeEntry').onclick = () => {
-  const field = $('codeTemplate').content.firstElementChild.cloneNode(true);
-  field.oninput = () => field.setCustomValidity('');
-  $('codeTemplate').after(field);
-  $('joinRoom').hidden = false;
-  $('openCodeEntry').setAttribute('aria-expanded','true');
-  $('openCodeEntry').hidden = true;
-  field.focus();
+$('openCodeEntry').onclick = () => $('joinDialog').showModal();
+$('closeCodeEntry').onclick = closeCodeEntry;
+$('codeInput').oninput = () => $('codeInput').setCustomValidity('');
+$('joinDialog').onclose = () => {
+  $('joinRoom').reset();
+  $('codeInput').setCustomValidity('');
 };
 function awayKey() {
   return joinedSlot+':away:'+location.search;
@@ -134,9 +129,6 @@ document.addEventListener('visibilitychange',() => {
   else if (state && online) send({type:'sync'});
 });
 window.addEventListener('pagehide',closeCodeEntry);
-document.addEventListener('visibilitychange',() => {
-  if (document.hidden) closeCodeEntry();
-});
 window.addEventListener('pageshow',() => {
   if (!$('home').hidden) window.scrollTo(0,0);
 });
