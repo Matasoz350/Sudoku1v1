@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
+import {colors,topics} from '../docs/learn/course.mjs';
 const data=JSON.parse(readFileSync(new URL('../docs/learn/positions.json',import.meta.url)));
 // Exercise actual click handlers against a minimal DOM in this isolated test process.
 test('players can practice, retry, trace and complete the entire lesson path',async()=>{
@@ -8,7 +9,7 @@ const nodes={};
 class Element {
   addEventListener(){}
   dataset={};
-  constructor(tag){this.tag=tag;this.children=[];this.style={setProperty(){}};this.classList={add:(s)=>this.className+=' '+s};this.scrollTop=0;}
+  constructor(tag){this.tag=tag;this.children=[];this.style={setProperty(k,v){this[k]=v;}};this.classList={add:(s)=>this.className+=' '+s};this.scrollTop=0;}
   set id(v){nodes[v]=this;}
   append(...els){this.children.push(...els);}
   prepend(...els){this.children.unshift(...els);}
@@ -38,17 +39,28 @@ for(const route of nodes.trail.children){
   assert.equal(route.children.length,11);
   for(const way of route.children.slice(1))assert.equal(way.children.length,1);
 }
-assert.equal(document.documentElement.dataset.appearance,'purple');
+const tone=()=>document.documentElement.style['--tone'];
+assert.equal(tone(),colors[0]);
+for(let t=0;t<topics.length;t++){
+  for(const [i,route] of nodes.trail.children.entries()){
+    assert.equal(route.style['--tone'],colors[15-i]);
+    route.getBoundingClientRect=()=>({bottom:i<15-t?300:500});
+  }
+  nodes.trail.onscroll();
+  assert.equal(nodes.topic.textContent,topics[t][0]);
+  assert.equal(tone(),colors[t]);
+}
 for(const theme of ['forest','midnight','mono','purple','cherry','black','sunset']){
   db['duel-appearance']=theme;
   events.storage({key:'duel-appearance'});
-  assert.equal(document.documentElement.dataset.appearance,theme);
+  assert.equal(tone(),colors[15]);
 }
 const press=b=>{assert.ok(b&&!b.disabled);b.onclick();};
 const {pad,board,actions,mood}=nodes;
 let steps=0,searches=0;
 press(nodes.menu);assert.equal(nodes.courseList.children.length,16);press(nodes.courseList.children[3]);
 assert.equal(nodes.topic.textContent,'Pointing Pair');
+assert.equal(tone(),colors[3]);
 for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  const o=data[t][n];
  const mute=t===1,reduce=t===2;
@@ -93,10 +105,23 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  }
  if(n%4===3){
    assert.ok(nodes.finish.open);
+   assert.equal(tone(),colors[t]);
+   const destination=n===39?t+1:t;
+   assert.equal(nodes.nextLevel.hidden,destination===topics.length);
+   if(!nodes.nextLevel.hidden){
+     assert.equal(nodes.nextLevel.style['--tone'],colors[destination]);
+     assert.equal(nodes.nextLevel.textContent,n===39?topics[destination][0]+' →':'Next lesson →');
+     if(n===39){
+       press(nodes.nextLevel);
+       assert.equal(nodes.title.textContent,topics[destination][0]);
+       assert.equal(tone(),colors[destination]);
+     }
+   }
    assert.equal(chimes,mute?0:1);
    assert.equal(nodes.confetti.children.length,reduce||systemReduce?0:32);
    chimes=0;
-   press(nodes.return);
+   if(nodes.finish.open)press(nodes.return);
+   else nodes.backLink.onclick({preventDefault(){}});
  }
 }
 assert.ok(JSON.parse(db['duel-lessons-v1:guest']).every(v=>v===4));

@@ -10,7 +10,6 @@ function button(label,fn,cls=''){
 const tone=t=>document.documentElement.style.setProperty('--tone',colors[t]);
 function preferences(){
   const root=document.documentElement;
-  root.dataset.appearance=localStorage.getItem('duel-appearance')||'forest';
   root.dataset.still=String(localStorage.getItem('duel-reduce')==='on');
   if(root.dataset.still==='true')$('confetti').replaceChildren();
 }
@@ -271,12 +270,16 @@ function advance(){
   $('doneCount').textContent=topics[topic][0]+' · '+done(topic)+'/10 levels';
   $('completeTitle').textContent=saved.every(v=>v===4)?'Course complete!':'Level '+(level%10+1)+' complete!';
   $('recap').textContent=topics[topic][2];
-  $('nextLevel').hidden=last&&saved.every(v=>v===4);
-  $('nextLevel').textContent=level%10===9&&!last?topics[topic+1][0]+' →':'Next lesson →';
+  const destination=last?current():level+1;
+  const targetTopic=Math.floor(destination/10);
+  const nextButton=$('nextLevel');
+  nextButton.hidden=last&&saved.every(v=>v===4);
+  nextButton.style.setProperty('--tone',colors[targetTopic]);
+  nextButton.textContent=targetTopic!==topic?topics[targetTopic][0]+' →':'Next lesson →';
+  nextButton.onclick=()=>{$('finish').close();openLevel(destination,false);};
   $('finish').showModal();
   celebrate();
 }
-$('nextLevel').onclick=()=>{$('finish').close();openLevel(level===159?current():level+1,false);};
 $('return').onclick=backToMap;
 $('finish').oncancel=e=>{e.preventDefault();backToMap();};
 function explainMiss(q){
@@ -402,7 +405,7 @@ document.addEventListener('keydown',e=>{
 for(const k of ['rows','cols'])for(const v of digits)$(k).append(make('span','',v));
 window.addEventListener('online',sync);
 window.addEventListener('storage',e=>{
-  if(!e.key||e.key==='duel-appearance'||e.key==='duel-reduce')preferences();
+  if(!e.key||e.key==='duel-reduce')preferences();
   if(e.key==='sudoku-profile-code'&&localStorage.getItem('sudoku-profile-code')!==profile)location.reload();
   if(e.key===slot){readLocal();if(!active)paintMap(false);}
 });
