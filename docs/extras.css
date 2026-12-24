@@ -54,8 +54,8 @@ body:has(#home:not([hidden])) header #openProfile { min-width:0 }
   header #avatarLabel { display:none }
 }
 @media (orientation:portrait) and (max-width:680px){
- #home.game-menu .menu-art{height:clamp(128px,calc(100svh - 442px - env(safe-area-inset-top)),350px)}
- #home.game-menu:has(#continueGame:not([hidden])) .menu-art{height:clamp(98px,calc(100svh - 507px - env(safe-area-inset-top)),310px)}
+ #home.game-menu .menu-art{height:clamp(128px,calc(100svh - 521px - env(safe-area-inset-top)),350px)}
+ #home.game-menu:has(#continueGame:not([hidden])) .menu-art{height:clamp(98px,calc(100svh - 586px - env(safe-area-inset-top)),310px)}
 }
 @media (orientation:landscape) and (max-height:540px){
  #home.game-menu .menu-actions{gap:5px}

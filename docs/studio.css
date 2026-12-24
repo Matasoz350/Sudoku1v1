@@ -105,7 +105,7 @@ header #modeTitle { font:700 .93rem system-ui; letter-spacing:-.02em; }
   white-space:nowrap;
 }
 .menu-actions em { font:italic 500 1.07em Georgia,serif; color:var(--link,var(--accent)); }
-#home .menu-actions :is(#solo,#continueGame,#create).mode-card {
+#home .menu-actions :is(#solo,#continueGame,#create,#learn).mode-card {
   min-height:clamp(74px,10svh,96px);
   padding:13px clamp(14px,2vw,22px);
   background:var(--panel);
@@ -117,6 +117,7 @@ header #modeTitle { font:700 .93rem system-ui; letter-spacing:-.02em; }
   font-size:clamp(1.05rem,2vw,1.3rem);
   letter-spacing:-.035em;
 }
+#home #learn { text-decoration:none; font-weight:750; }
 #home .mode-card small {
   display:block;
   line-height:1.35;
@@ -237,7 +238,7 @@ header #modeTitle { font:700 .93rem system-ui; letter-spacing:-.02em; }
   #home:has(#continueGame:not([hidden])) .menu-art { height:clamp(115px,calc(100svh - 520px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),325px); }
   .menu-actions h1 { font-size:clamp(2.4rem,12.4vw,4.2rem); text-align:center; }
   #home .menu-actions { gap:11px; }
-  #home .menu-actions :is(#solo,#continueGame,#create).mode-card { padding:11px 14px; gap:11px; min-height:68px; }
+  #home .menu-actions :is(#solo,#continueGame,#create,#learn).mode-card { padding:11px 14px; gap:11px; min-height:68px; }
   #home .menu-actions #continueGame.mode-card { min-height:54px; padding-block:6px; }
   #home .menu-actions #continueGame .mode-icon { width:38px; }
 }
@@ -246,7 +247,7 @@ header #modeTitle { font:700 .93rem system-ui; letter-spacing:-.02em; }
   #home .menu-actions { gap:8px; }
   .menu-actions h1 { font-size:2rem; margin:0; }
   #home .mode-card small { display:none; }
-  #home .menu-actions :is(#solo,#continueGame,#create).mode-card { min-height:48px; padding:6px 12px; }
+  #home .menu-actions :is(#solo,#continueGame,#create,#learn).mode-card { min-height:48px; padding:6px 12px; }
   #home .mode-card .mode-icon { width:34px; }
   #home #openCodeEntry { min-height:42px; }
 }

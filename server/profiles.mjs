@@ -1,4 +1,5 @@
 const schema = [
+  'CREATE TABLE IF NOT EXISTS lessons(player TEXT PRIMARY KEY, levels TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS solo_saves(player TEXT PRIMARY KEY, room TEXT NOT NULL, created INTEGER NOT NULL, finished INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS looks(player TEXT PRIMARY KEY, avatar TEXT, frame TEXT, title TEXT)',
   'CREATE TABLE IF NOT EXISTS passwords(code TEXT PRIMARY KEY, username TEXT COLLATE NOCASE UNIQUE, salt TEXT, verifier TEXT)',
@@ -144,6 +145,18 @@ export class PlayerDirectory {
     me.look=this.rows('SELECT avatar,frame,title FROM looks WHERE player=?',me.code)[0];
     if(path==='/identity' || path==='/api/me') return Response.json(me);
     const id=me.code;
+    if(path==='/api/lessons'){
+      const input=data?.levels;
+      if(!Array.isArray(input) || input.length!==160 || !input.every(v=>Number.isInteger(v)&&v>=0&&v<=4))
+        return fail('Invalid lesson progress.');
+      // Merge per level so a device returning from offline play cannot reset another.
+      const existing=this.rows('SELECT levels FROM lessons WHERE player=?',id)[0];
+      const prior=existing?JSON.parse(existing.levels):[];
+      const levels=input.map((v,i)=>Math.max(v,prior[i]??0));
+      if(levels.some((v,i)=>v>(prior[i]??0)))
+        this.sql.exec('INSERT OR REPLACE INTO lessons VALUES(?,?)',id,JSON.stringify(levels));
+      return Response.json({levels},{headers:{'Cache-Control':'no-store'}});
+    }
     if(path==='/api/continue'){
       const read=()=>this.rows('SELECT room,finished FROM solo_saves WHERE player=?',id)[0];
       let saved=read();
