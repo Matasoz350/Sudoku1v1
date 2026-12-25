@@ -13,17 +13,26 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
 <linearGradient id="feathers" x2="0" y2="1"><stop stop-color="#6ce2dc"/><stop offset="1" stop-color="#218c99"/></linearGradient>
+<ellipse id="owlShadow" cx="48" cy="93" rx="39" ry="5" fill="#060d18" opacity=".34"/>
+<g id="owlBody">
+  <path fill="#fcb851" d="M22 94q5-19 18-6l1 6m14 0q1-18 17-5l2 5"/>
+  <path fill="url(#feathers)" d="M14 39Q9 17 20 23Q47 11 76 24Q89 18 82 43Q97 92 48 90Q1 90 14 39"/>
+  <path fill="#c6fff0" d="M26 81q22-48 44 0q-20 18-44 0"/>
+</g>
+<path id="owlWing" fill="#195666" d="M13 54q-10 10-6 28q15-1 18-19"/>
+<g id="owlFace">
+  <g fill="#fffdf3" stroke="#183848" stroke-width="4"><circle cx="30" cy="47" r="17"/><circle cx="66" cy="47" r="17"/></g>
+  <path fill="#ffb940" d="M41 59l7-5 7 5-7 9z"/><path fill="#254268" d="M20 17h56v13Q47 23 20 30z"/>
+  <path fill="#5879b7" d="M2 14L47 1l47 13-47 12z"/><path stroke="#ffd971" stroke-width="3" fill="none" d="M46 14l41 2v17"/><circle cx="87" cy="34" r="4" fill="#ffcb64"/>
+</g>
+<g id="owlEyes">
+  <g fill="#143044"><circle cx="33" cy="48" r="8"/><circle cx="63" cy="48" r="8"/></g>
+  <g fill="white"><circle cx="36" cy="45" r="3"/><circle cx="66" cy="45" r="3"/></g>
+</g>
 <symbol id="owl" viewBox="0 0 96 100">
-<ellipse cx="48" cy="93" rx="39" ry="5" fill="#060d18" opacity=".34"/>
-<path fill="#fcb851" d="M22 94q5-19 18-6l1 6m14 0q1-18 17-5l2 5"/>
-<path fill="url(#feathers)" d="M14 39Q9 17 20 23Q47 11 76 24Q89 18 82 43Q97 92 48 90Q1 90 14 39"/>
-<path fill="#c6fff0" d="M26 81q22-48 44 0q-20 18-44 0"/>
-<path fill="#195666" d="M13 54q-10 10-6 28q15-1 18-19m58-9q10 10 6 28q-15-1-18-19"/>
-<g fill="#fffdf3" stroke="#183848" stroke-width="4"><circle cx="30" cy="47" r="17"/><circle cx="66" cy="47" r="17"/></g>
-<g fill="#143044"><circle cx="33" cy="48" r="8"/><circle cx="63" cy="48" r="8"/></g>
-<g fill="white"><circle cx="36" cy="45" r="3"/><circle cx="66" cy="45" r="3"/></g>
-<path fill="#ffb940" d="M41 59l7-5 7 5-7 9z"/><path fill="#254268" d="M20 17h56v13Q47 23 20 30z"/>
-<path fill="#5879b7" d="M2 14L47 1l47 13-47 12z"/><path stroke="#ffd971" stroke-width="3" fill="none" d="M46 14l41 2v17"/><circle cx="87" cy="34" r="4" fill="#ffcb64"/>
+  <use href="#owlShadow"/><use href="#owlBody"/>
+  <use href="#owlWing"/><use href="#owlWing" transform="translate(96 0) scale(-1 1)"/>
+  <use href="#owlFace"/><use href="#owlEyes"/>
 </symbol>
 <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
 <symbol id="list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
@@ -68,5 +77,17 @@
 </main>
 <audio id="solvedCue" src="solved.mp3" preload="auto"></audio>
 <audio id="chime" src="complete.mp3" preload="auto"></audio>
-<dialog id="finish" aria-labelledby="completeTitle"><svg class="owl"><use href="#owl"/></svg><div class="eyebrow" id="doneCount"></div><h2 id="completeTitle">Level complete</h2><p id="recap"></p><button class="primary" id="nextLevel">Next lesson →</button><button id="return">Back to path</button><div id="confetti" aria-hidden="true"></div></dialog>
+<dialog id="finish" aria-labelledby="completeTitle">
+  <svg class="owl" viewBox="0 0 96 100" aria-hidden="true">
+    <use class="owl-shadow" href="#owlShadow"/>
+    <g class="owl-hop">
+      <use href="#owlBody"/>
+      <use class="owl-flap" href="#owlWing"/>
+      <g transform="translate(96 0) scale(-1 1)"><use class="owl-flap" href="#owlWing"/></g>
+      <use href="#owlFace"/>
+      <use class="owl-eyes" href="#owlEyes"/>
+      <path class="owl-smile" fill="none" stroke="#143044" stroke-width="4" d="M22 50q8-11 16 0M58 50q8-11 16 0"/>
+    </g>
+  </svg>
+  <div class="eyebrow" id="doneCount"></div><h2 id="completeTitle">Level complete</h2><p id="recap"></p><button class="primary" id="nextLevel">Next lesson →</button><button id="return">Back to path</button><div id="confetti" aria-hidden="true"></div></dialog>
 </body></html>
