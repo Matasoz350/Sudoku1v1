@@ -162,3 +162,26 @@ body:has(#home:not([hidden])) header #openProfile { min-width:0 }
   #race :is(#playOptions,#pauseGame) { min-width:40px; min-height:40px }
   #race #rushScoreboard:not([hidden]) ~ .board-stats { padding-right:98px }
 }
+
+#profilePanel .language-setting { gap:12px; margin:0 0 18px; font-weight:700; flex-wrap:wrap }
+#profilePanel .language-setting select {
+  font:inherit; font-weight:600; padding:9px 12px; min-height:44px;
+  color:inherit; background:color-mix(in srgb,currentColor 8%,transparent);
+  border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:10px;
+  max-width:100%; cursor:pointer;
+}
+#profilePanel .language-setting option { background:Canvas; color:CanvasText }
+html:not(:lang(en)) :is(.setup-choices span,.shortcuts button,.solo-bar button,#profileMenu button,.appearance-picker label) {
+  white-space:normal; overflow-wrap:anywhere; hyphens:auto; line-height:1.15;
+}
+@media (max-width:480px) {
+  html:not(:lang(en)) #home .shortcuts button { font-size:clamp(.72rem,3.3vw,.93rem) }
+  html:not(:lang(en)) #profilePanel .appearance-picker { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media (max-width:430px) {
+  html:not(:lang(en)) body:has(#home:not([hidden])) header #dailyOpen {
+    white-space:normal; flex:0 1 auto; max-width:45%; font-size:.8rem;
+  }
+  html:not(:lang(en)) #dailyOpen svg { flex:none }
+  html:not(:lang(en)) #challengeTabs button { white-space:normal; hyphens:auto; overflow-wrap:anywhere }
+}

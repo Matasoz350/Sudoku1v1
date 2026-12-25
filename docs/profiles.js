@@ -6,14 +6,14 @@
   async function api(path,data={},token=key()) {
     const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
     const result=await response.json();
-    if(!response.ok) throw new Error(result.error||'Please try again.');
+    if(!response.ok) throw new Error(result.error||tr("Please try again."));
     return result;
   }
   window.playerAPI=api;
   let stream,retry,expiry,activityRevision=0;
   function badge(count) {
     $('activityBadge').hidden=!count;
-    $('activityBell').setAttribute('aria-label',count?'Activity, '+count+' pending':'Activity');
+    $('activityBell').setAttribute('aria-label',count?tr("Activity, {0} pending", count):tr("Activity"));
   }
   const banner=$('activityBanner');
   const accept=$('activityAccept'), decline=$('activityDecline');
@@ -30,8 +30,8 @@
     currentActivity=next;
     if(!next || !banner.hidden) return;
     $('activitySender').textContent=next.name;
-    $('activityMessage').textContent=next.room ? 'Invited you to '+next.mode : 'Sent you a friend request';
-    accept.textContent=next.room ? 'Join' : 'Accept';
+    $('activityMessage').textContent=next.room ? tr("Invited you to {0}", tr(next.mode)) : tr("Sent you a friend request");
+    accept.textContent=next.room ? tr("Join") : tr("Accept");
     $('activityError').textContent='';
     banner.hidden=false;
   }
@@ -77,7 +77,7 @@
         location.search='?room='+encodeURIComponent(item.room);
       }
     } catch(error) {
-      if(token===key()) $('activityError').textContent=error.message;
+      if(token===key()) $('activityError').textContent=tr(error.message);
     } finally {
       responding=accept.disabled=decline.disabled=false;
       if(!joining) showActivityBanner();
@@ -137,7 +137,7 @@
   }
   async function run(fn) {
     status.textContent='';
-    try { await fn(); } catch(error) { status.textContent=error.message; }
+    try { await fn(); } catch(error) { status.textContent=tr(error.message); }
   }
   function button(label,fn) {
     const b=el('button',label);
@@ -164,11 +164,11 @@
       face.dataset.avatar=avatar;
     }
     face.dataset.frame=frame;
-    row.querySelector('small').textContent=title;
+    row.querySelector('small').textContent=tr(title);
     row.dataset.presence=friend.presence;
     const vs=row.querySelector('.presence');
-    vs.textContent=friend.presence+' · Head-to-head';
-    vs.setAttribute('aria-label',vs.textContent+' with '+friend.name);
+    vs.textContent=tr(friend.presence)+tr(" · Head-to-head");
+    vs.setAttribute('aria-label',vs.textContent+tr(" with ")+friend.name);
   }
   function friendRow(friend,actions) {
     const row=el('div'),face=el('div'),details=el('div'),heading=el('div'),controls=el('div');
@@ -187,9 +187,9 @@
     return row;
   }
   function avatar(name) {
-    $('avatarLabel').textContent=name || 'Profile';
-    $('openProfile').setAttribute('aria-label',name ? 'Open profile for '+name : 'Open profile');
-    $('openProfile').title=name || 'Profile';
+    $('avatarLabel').textContent=name || tr("Profile");
+    $('openProfile').setAttribute('aria-label',name ? tr("Open profile for {0}", name) : tr("Open profile"));
+    $('openProfile').title=name || tr("Profile");
   }
   async function restoreAvatar() {
     const token=key();
@@ -215,7 +215,7 @@
     if(me) localStorage.setItem('sudoku-profile-name',me.name);
     $('profileGuest').hidden=!!me;
     $('profileMember').hidden=!me;
-    $('profileTitle').textContent=me ? me.name : 'Player profile';
+    $('profileTitle').textContent=me ? me.name : tr("Player profile");
   }
   async function open(inLobby,page=inLobby?'friends':'hub') {
     inviting=inLobby;
@@ -232,7 +232,7 @@
     try {
       await renderPage(version,page,friend,activity);
     } catch(error) {
-      if(version===revision){content.querySelector('.skeleton')?.remove();status.textContent=error.message;}
+      if(version===revision){content.querySelector('.skeleton')?.remove();status.textContent=tr(error.message);}
     }
   }
   async function renderPage(version,page,friend,activity) {
@@ -249,10 +249,10 @@
     $('profileMenu').hidden=page!=='hub';
     $('profileGuest').hidden=true;
     $('profileMember').hidden=true;
-    $('profileTitle').textContent=({hub:me?.name || (token && localStorage.getItem('sudoku-profile-name')) || 'Profile',career:'Player rewards',stats:'Statistics',friends:'Friends',invites:'Activity',account:'Account',settings:'Settings',guide:'How to play'})[page];
+    $('profileTitle').textContent=({hub:me?.name || (token && localStorage.getItem('sudoku-profile-name')) || tr("Profile"),career:tr("Player rewards"),stats:tr("Statistics"),friends:tr("Friends"),invites:tr("Activity"),account:tr("Account"),settings:tr("Settings"),guide:tr("How to play")})[page];
     status.textContent='';
     if(!me && token && (protectedPage || page==='hub')) {
-      if(protectedPage) status.textContent='Loading…';
+      if(protectedPage) status.textContent=tr("Loading…");
       try {
         const account=await api('me',{},token);
         if(version!==revision || token!==key()) return;
@@ -263,7 +263,7 @@
         if(version!==revision || token!==key()) return;
         if(error.message!=='Please sign in again.') throw error;
         clearLogin();
-        if(page==='hub') $('profileTitle').textContent='Profile';
+        if(page==='hub') $('profileTitle').textContent=tr("Profile");
       }
       status.textContent='';
     }
@@ -283,14 +283,35 @@
       return;
     }
     if(page==='settings') {
+      const language=el('label',tr('Language'));
+      language.className='sound-setting language-setting';
+      const picker=el('select');
+      picker.id='languagePicker';
+      const i18n=globalThis.duelI18n;
+      for(const [code,name] of Object.entries(i18n.languages)){
+        const option=el('option',name);
+        option.value=code;
+        option.lang=code;
+        option.selected=code===i18n.language;
+        picker.append(option);
+      }
+      picker.onchange=async()=>{
+        i18n.select(picker.value);
+        avatar(me?.name || (key() && localStorage.getItem('sudoku-profile-name')));
+        if(me?.look) $('openProfile').title=tr(me.look.title);
+        badge(pendingActivity.size);
+        await show('settings');
+        $('languagePicker')?.focus({preventScroll:true});
+      };
+      language.append(picker);
       const toggle=el('input');toggle.type='checkbox';
       toggle.checked=localStorage.getItem('duel-sound')!=='off';
       toggle.onchange=()=>localStorage.setItem('duel-sound',toggle.checked?'on':'off');
-      const label=el('label','Game sounds');label.className='sound-setting';label.append(toggle);
+      const label=el('label',tr("Game sounds"));label.className='sound-setting';label.append(toggle);
       const appearance=el('fieldset');
       appearance.className='appearance-picker';
-      appearance.append(el('legend','Appearance'));
-      for(const [id,name] of [['forest','Forest Green'],['midnight','Midnight Blue'],['mono','Black & White'],['purple','Midnight Purple'],['cherry','Cherry Blossom'],['black','AMOLED Black'],['sunset','Sunset Orange']]) {
+      appearance.append(el('legend',tr("Appearance")));
+      for(const [id,name] of [['forest',tr("Forest Green")],['midnight',tr("Midnight Blue")],['mono',tr("Black & White")],['purple',tr("Midnight Purple")],['cherry',tr("Cherry Blossom")],['black',tr("AMOLED Black")],['sunset',tr("Sunset Orange")]]) {
         const radio=el('input');
         radio.type='radio';
         radio.name='appearance';
@@ -308,17 +329,17 @@
         option.append(radio,preview,el('span',name));
         appearance.append(option);
       }
-      content.replaceChildren(appearance,label,...preferences());
+      content.replaceChildren(language,appearance,label,...preferences());
       return;
     }
-    if(['stats','friends','invites'].includes(page)) status.textContent='Loading…';
+    if(['stats','friends','invites'].includes(page)) status.textContent=tr("Loading…");
     if(page==='stats') {
       const filters=el('div');
       filters.className='stat-filters';
       filters.setAttribute('role','group');
-      filters.setAttribute('aria-label','Puzzle difficulty');
+      filters.setAttribute('aria-label',tr("Puzzle difficulty"));
       for(const choice of ['', ...Array.from(document.querySelectorAll('#levelField input'),input=>input.value)]) {
-        const control=el('button',choice || 'All');
+        const control=el('button',tr(choice || "All"));
         control.type='button';
         control.value=choice;
         control.onclick=()=>loadStats(choice);
@@ -327,8 +348,8 @@
       const hero=el('div');
       hero.className='stat-record';
       const best=el('strong'), difficulty=el('small');
-      hero.append(el('span','Best solve time'),best,difficulty);
-      elements.push(el('h3',friend ? friend.name+'’s stats' : 'Your stats'),filters,hero);
+      hero.append(el('span',tr("Best solve time")),best,difficulty);
+      elements.push(el('h3',friend ? tr("{0}’s stats", friend.name) : tr("Your stats")),filters,hero);
       const values=new Map();
       function metrics(title,entries) {
         const group=el('dl');
@@ -341,16 +362,16 @@
         }
         elements.push(el('h3',title),group);
       }
-      metrics('Match record',[
-        ['Games played',s=>s.games],['Wins & solves',s=>s.victories],
-        ['Win rate',s=>s.games?Math.round(100*s.victories/s.games)+'%':'—'],['Mistake-free wins',s=>s.flawless]
+      metrics(tr("Match record"),[
+        [tr("Games played"),s=>s.games],[tr("Wins & solves"),s=>s.victories],
+        [tr("Win rate"),s=>s.games?Math.round(100*s.victories/s.games)+'%':'—'],[tr("Mistake-free wins"),s=>s.flawless]
       ]);
-      metrics('Personal records',[
-        ['Average solve',s=>s.average==null?'—':time(s.average)],['Tile Rush tiles',s=>s.claims],
-        ['Current win streak',s=>s.currentStreak],['Best win streak',s=>s.bestStreak],['Duel wins',s=>s.wins]
+      metrics(tr("Personal records"),[
+        [tr("Average solve"),s=>s.average==null?'—':time(s.average)],[tr("Tile Rush tiles"),s=>s.claims],
+        [tr("Current win streak"),s=>s.currentStreak],[tr("Best win streak"),s=>s.bestStreak],[tr("Duel wins"),s=>s.wins]
       ]);
       const historyPanel=el('div');
-      if(!friend) elements.push(el('h3','Match history'),historyPanel);
+      if(!friend) elements.push(el('h3',tr("Match history")),historyPanel);
       function updateHistory(history,level,offset,games) {
         const rows=[];
         if(history.length){
@@ -360,19 +381,19 @@
             const item=el('li'), header=el('div'), details=el('div');
             header.className='match-heading';
             details.className='match-details';
-            header.append(el('strong',match.mode),el('span',match.outcome+(match.place?' · #'+match.place:'')));
-            const date=new Date(match.ended).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
-            item.append(header,el('small',match.level+' · '+date));
-            if(match.solve!=null) details.append(el('span',time(match.solve)+' solve'));
-            details.append(el('span',match.tiles+(match.tiles===1?' tile':' tiles')),el('span',match.mistakes+(match.mistakes===1?' mistake':' mistakes')));
+            header.append(el('strong',tr(match.mode)),el('span',tr(match.outcome)+(match.place?' · #'+match.place:'')));
+            const date=new Date(match.ended).toLocaleDateString(document.documentElement.lang,{day:'numeric',month:'short',year:'numeric'});
+            item.append(header,el('small',tr(match.level)+' · '+date));
+            if(match.solve!=null) details.append(el('span',tr("{0} solve", time(match.solve))));
+            details.append(el('span',match.tiles+(match.tiles===1?tr(" tile"):tr(" tiles"))),el('span',match.mistakes+(match.mistakes===1?tr(" mistake"):tr(" mistakes"))));
             item.append(details);
             list.append(item);
           }
           rows.push(list);
         }
-        if(!history.length)rows.push(el('p','No recorded games yet.'));
-        if(offset) rows.push(button('Previous',()=>loadStats(level,offset-20)));
-        if(offset+history.length<games) rows.push(button('Next',()=>loadStats(level,offset+20)));
+        if(!history.length)rows.push(el('p',tr("No recorded games yet.")));
+        if(offset) rows.push(button(tr("Previous"),()=>loadStats(level,offset-20)));
+        if(offset+history.length<games) rows.push(button(tr("Next"),()=>loadStats(level,offset+20)));
         historyPanel.replaceChildren(...rows);
       }
 
@@ -390,7 +411,7 @@
           const {stats,history}=await api('stats',{code:friend?.code,offset,level});
           if(version!==revision || current!==request) return;
           best.textContent=stats.fastest==null?'—':time(stats.fastest);
-          difficulty.textContent=level || 'All difficulties';
+          difficulty.textContent=tr(level || "All difficulties");
           for(const [value,read] of values) countValue(value,read(stats));
           if(!friend) updateHistory(history,level,offset,stats.games);
           displayedLevel=level;
@@ -398,7 +419,7 @@
           if(version!==revision || current!==request) return;
           if(current===1) throw error;
           selectLevel(displayedLevel);
-          status.textContent=error.message;
+          status.textContent=tr(error.message);
         } finally {
           if(current===request) filters.removeAttribute('aria-busy');
         }
@@ -407,57 +428,57 @@
     } else if(page==='friends') {
       const friends=await api('friends',{room:inviting?room:null});
       if(version!==revision) return;
-      elements.push(el('h3',inviting?'Invite friends to this room':'Friends'),line('Your friend code',el('b',me.code)),button('Copy friend code',async()=>{await navigator.clipboard.writeText(me.code);status.textContent='Friend code copied.';}));
-      const form=el('form'),input=el('input');input.placeholder='Friend code or username';input.setAttribute('aria-label',input.placeholder);input.required=true;input.maxLength=24;input.autocapitalize='none';input.spellcheck=false;
-      form.append(input,el('button','Send friend request'));
+      elements.push(el('h3',inviting?tr("Invite friends to this room"):tr("Friends")),line(tr("Your friend code"),el('b',me.code)),button(tr("Copy friend code"),async()=>{await navigator.clipboard.writeText(me.code);status.textContent=tr("Friend code copied.");}));
+      const form=el('form'),input=el('input');input.placeholder=tr("Friend code or username");input.setAttribute('aria-label',input.placeholder);input.required=true;input.maxLength=24;input.autocapitalize='none';input.spellcheck=false;
+      form.append(input,el('button',tr("Send friend request")));
       form.onsubmit=e=>{e.preventDefault();run(async()=>{await api('request',{identifier:input.value});await show(page);});};
       elements.push(form);
-      if(!friends.length) elements.push(el('p','Enter a friend’s code or username to send a request.'));
+      if(!friends.length) elements.push(el('p',tr("Enter a friend’s code or username to send a request.")));
       for(const f of friends) {
         const act=(label,path)=>button(label,async()=>{await api(path,{code:f.code});await show(page);});
         const actions=[];
         if(f.accepted){
-          actions.push(friendIcon(button('Stats',()=>show('stats',f)),'friend-stats','View stats for '+f.name));
+          actions.push(friendIcon(button(tr("Stats"),()=>show('stats',f)),'friend-stats',tr("View stats for {0}", f.name)));
           if(inviting){
-            const invite=button(f.sent?'Sent ✓':'Invite',async()=>{
+            const invite=button(f.sent?tr("Sent ✓"):tr("Invite"),async()=>{
               await api('invite',{code:f.code,room});
               await show('friends');
-              status.textContent='Invite sent to '+f.name+'.';
+              status.textContent=tr("Invite sent to {0}.", f.name);
             });
             invite.className='send-invite';invite.disabled=!!f.sent;
             actions.push(invite);
           }
-          actions.push(friendIcon(act('Remove','remove'),'friend-remove','Remove '+f.name+' from friends'));
-        } else if(f.sender===me.code) actions.push(act('Cancel request','remove'));
-        else actions.push(act('Accept','accept'),act('Decline','remove'));
+          actions.push(friendIcon(act(tr("Remove"),'remove'),'friend-remove',tr("Remove {0} from friends", f.name)));
+        } else if(f.sender===me.code) actions.push(act(tr("Cancel request"),'remove'));
+        else actions.push(act(tr("Accept"),'accept'),act(tr("Decline"),'remove'));
         elements.push(f.accepted ? friendRow(f,actions) : line(f.name,...actions));
       }
     } else if(page==='invites'){
       const {requests,invites}=activity || await api('activity');
       if(version!==revision)return;
       updateActivity({requests,invites});
-      elements.push(el('h3','Activity'),button('Refresh',()=>show(page)));
-      if(!requests.length && !invites.length) elements.push(el('p','No pending friend requests or game invites.'));
-      if(requests.length) elements.push(el('h3','Friend requests'));
+      elements.push(el('h3',tr("Activity")),button(tr("Refresh"),()=>show(page)));
+      if(!requests.length && !invites.length) elements.push(el('p',tr("No pending friend requests or game invites.")));
+      if(requests.length) elements.push(el('h3',tr("Friend requests")));
       for(const f of requests) {
         const act=(label,path)=>button(label,async()=>{await api(path,{code:f.code});await show(page);});
-        elements.push(line(f.name,act('Accept','accept'),act('Decline','remove')));
+        elements.push(line(f.name,act(tr("Accept"),'accept'),act(tr("Decline"),'remove')));
       }
-      if(invites.length) elements.push(el('h3','Game invites'));
-      for(const invite of invites) elements.push(line(invite.name+' · '+invite.mode,button('Join',async()=>{await api('dismiss',{room:invite.room});location.search='?room='+encodeURIComponent(invite.room);}),button('Dismiss',async()=>{await api('dismiss',{room:invite.room});await show(page);})));
+      if(invites.length) elements.push(el('h3',tr("Game invites")));
+      for(const invite of invites) elements.push(line(invite.name+' · '+tr(invite.mode),button(tr("Join"),async()=>{await api('dismiss',{room:invite.room});location.search='?room='+encodeURIComponent(invite.room);}),button(tr("Dismiss"),async()=>{await api('dismiss',{room:invite.room});await show(page);})));
     } else {
       if(me.username) {
-        elements.push(el('h3','Account details'),line('Username',el('b',me.username)),line('Friend code',el('b',me.code)));
+        elements.push(el('h3',tr("Account details")),line(tr("Username"),el('b',me.username)),line(tr("Friend code"),el('b',me.code)));
       } else {
         const form=el('form'), user=el('input'), pass=el('input');
         user.value=me.name;user.autocomplete='username';user.required=true;user.maxLength=24;
         pass.type='password';pass.autocomplete='new-password';pass.required=true;pass.minLength=10;pass.maxLength=128;
-        const u=el('label','Username'),p=el('label','New password');u.append(user);p.append(pass);
-        form.append(u,p,el('button','Save password'));
+        const u=el('label',tr("Username")),p=el('label',tr("New password"));u.append(user);p.append(pass);
+        form.append(u,p,el('button',tr("Save password")));
         form.onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('upgrade',{username:user.value,password:pass.value})));};
-        elements.push(el('h3','Set up password sign-in'),el('p','Choose a username and a password of at least 10 characters for this profile.'),form);
+        elements.push(el('h3',tr("Set up password sign-in")),el('p',tr("Choose a username and a password of at least 10 characters for this profile.")),form);
       }
-      elements.push(button('Sign out',async()=>{await api('logout');clearLogin();setMember();authTab(true);await show('hub');}));
+      elements.push(button(tr("Sign out"),async()=>{await api('logout');clearLogin();setMember();authTab(true);await show('hub');}));
 
     }
     if(version===revision) {
@@ -475,8 +496,8 @@
     if(!card.open)card.showModal();
     try {
       if(!key()){
-        info.textContent='Sign in to add this player as a friend.';
-        action.textContent='Open profile sign-in';
+        info.textContent=tr("Sign in to add this player as a friend.");
+        action.textContent=tr("Open profile sign-in");
         action.onclick=()=>{card.close();run(()=>open(true));};
       } else {
         const friends=await api('friends');
@@ -484,24 +505,24 @@
         const link=friends.find(f=>f.code===player.code);
         if(link?.accepted){
           const {stats}=await api('stats',{code:player.code});
-          if(version===cardVersion) info.textContent='Friends · '+stats.games+' games played · '+stats.wins+' duel wins';
+          if(version===cardVersion) info.textContent=tr("Friends · {0} games played · {1} duel wins", stats.games, stats.wins);
           return;
         }
         if(link?.sender===localStorage.getItem('sudoku-profile-code')){
-          info.textContent='Friend request sent';
+          info.textContent=tr("Friend request sent");
           return;
         }
         const path=link?'accept':'request';
-        action.textContent=link?'Accept friend request':'Add friend';
+        action.textContent=link?tr("Accept friend request"):tr("Add friend");
         action.onclick=async()=>{
           action.disabled=true;
           try { await api(path,{code:player.code}); if(version===cardVersion)await showLobbyProfile(player); }
-          catch(error){ if(version===cardVersion)info.textContent=error.message; }
+          catch(error){ if(version===cardVersion)info.textContent=tr(error.message); }
           finally {action.disabled=false;}
         };
       }
       action.hidden=false;
-    } catch(error){if(version===cardVersion)info.textContent=error.message;}
+    } catch(error){if(version===cardVersion)info.textContent=tr(error.message);}
   };
   $('playerCard').onclose=()=>{cardVersion++;};
   const closesProfile=()=>section==='hub' || (section==='invites' && backClosesActivity);

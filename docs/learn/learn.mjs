@@ -1,4 +1,4 @@
-import {solveLesson,practiceMoves,units,analyze,recognition,topics,levels,colors,cells,digits,columns,pos,sees,row,col} from './course.mjs';
+import {tr,solveLesson,practiceMoves,units,analyze,recognition,topics,levels,colors,cells,digits,columns,pos,sees,row,col} from './course.mjs';
 
 const $=id=>document.getElementById(id);
 function make(tag,cls='',text=''){
@@ -108,26 +108,26 @@ const done=t=>saved.slice(t*10,t*10+10).filter(v=>v===4).length;
 function chapter(t){
   topic=t;tone(t);
   $('topic').textContent=topics[t][0];
-  $('chapter').textContent='Technique '+(t+1)+' · '+done(t)+'/10';
+  $('chapter').textContent=tr("Technique {0} · {1}/10", t+1, done(t));
   $('welcome').textContent=topics[t][1]+'. '+[
-    'One space is empty. Can you tell which number is missing?',
-    'Read the row, column and box together to narrow down one cell.',
-    'Follow one digit to its only possible spot.',
-    'Use two notes inside a box to clear a line outside it.',
-    'Use a line to rule out notes elsewhere in its box.',
-    'Two matching pairs of notes can clear nearby cells.',
-    'Look past extra notes to uncover two reserved cells.',
-    'Three cells can reserve three numbers, even with different notes.',
-    'Four corners can clear a whole set of notes.',
-    'Use the two high ends to remove a digit they both see.',
-    'Link a row to a column through a shared box.',
-    'Both choices at the pivot lead to the same elimination.',
-    'Track a single digit across three rows or columns.',
-    'Use the one-solution rule to break a four-corner trap.',
-    'Follow a chain of cells with just two notes each.',
-    'Try two possibilities and see where they agree.'
+    tr("One space is empty. Can you tell which number is missing?"),
+    tr("Read the row, column and box together to narrow down one cell."),
+    tr("Follow one digit to its only possible spot."),
+    tr("Use two notes inside a box to clear a line outside it."),
+    tr("Use a line to rule out notes elsewhere in its box."),
+    tr("Two matching pairs of notes can clear nearby cells."),
+    tr("Look past extra notes to uncover two reserved cells."),
+    tr("Three cells can reserve three numbers, even with different notes."),
+    tr("Four corners can clear a whole set of notes."),
+    tr("Use the two high ends to remove a digit they both see."),
+    tr("Link a row to a column through a shared box."),
+    tr("Both choices at the pivot lead to the same elimination."),
+    tr("Track a single digit across three rows or columns."),
+    tr("Use the one-solution rule to break a four-corner trap."),
+    tr("Follow a chain of cells with just two notes each."),
+    tr("Try two possibilities and see where they agree.")
   ][t];
-  $('go').textContent=done(t)===10?'Replay level 1':saved[next(t)]?'Resume level '+(next(t)%10+1):'Start level '+(next(t)%10+1)+' →';
+  $('go').textContent=done(t)===10?tr("Replay level 1"):saved[next(t)]?tr("Resume level {0}", next(t)%10+1):tr("Start level {0} →", next(t)%10+1);
   $('go').disabled=!bank;
 }
 function center(index){
@@ -143,7 +143,7 @@ function paintMap(recenter=true){
   for(let t=15;t>=0;t--){
     const route=make('section','route');route.style.setProperty('--tone',colors[t]);
     const heading=make('h2','',topics[t][0]);
-    heading.prepend(make('small','','Technique '+(t+1)+' · '+done(t)+' of 10'));
+    heading.prepend(make('small','',tr("Technique {0} · {1} of 10", t+1, done(t))));
     route.append(heading);
     for(let n=9;n>=0;n--){
       const i=10*t+n,way=make('div','way');
@@ -151,7 +151,7 @@ function paintMap(recenter=true){
       const stone=button(complete?'✓':String(n+1),()=>openLevel(i),'stone'+(complete?' done':next(t)===i?' next':''));
       stone.id='stone'+i;stone.style.setProperty('--offset',lane);
       stone.disabled=locked;
-      stone.setAttribute('aria-label',topics[t][0]+', level '+(n+1)+', '+(locked?'locked':saved[i]+' of 4 complete'));
+      stone.setAttribute('aria-label',tr("{0}, level {1}, {2}", topics[t][0], n+1, locked?tr("locked"):tr("{0} of 4 complete", saved[i])));
       way.append(stone);
       route.append(way);
     }
@@ -162,7 +162,7 @@ function paintMap(recenter=true){
 }
 function directory(){
   const n=saved.reduce((a,b)=>a+b,0);
-  $('total').textContent=n+' of 640 challenges complete';
+  $('total').textContent=tr("{0} of 640 challenges complete", n);
   $('courseList').replaceChildren(...topics.map(([title],t)=>{
     const b=button(title,()=>{
       $('directory').close();
@@ -194,7 +194,7 @@ function openLevel(i,historyEntry=true){
   active=true;manual=true;level=i;topic=Math.floor(i/10);tone(topic);
   $('title').textContent=topics[topic][0];
   $('map').hidden=true;$('play').hidden=false;
-  $('backLink').href='#path';$('backLink').setAttribute('aria-label','Lesson path');
+  $('backLink').href='#path';$('backLink').setAttribute('aria-label',tr("Lesson path"));
   $('backLink').onclick=e=>{e.preventDefault();backToMap();};
   start(i*4+(saved[i]===4?0:saved[i]));
 }
@@ -203,8 +203,8 @@ function backToMap(){
   if($('directory').open)$('directory').close();
   active=false;
   $('play').hidden=true;$('map').hidden=false;
-  $('title').textContent='Learn';
-  $('backLink').href='../';$('backLink').setAttribute('aria-label','Home');$('backLink').onclick=null;
+  $('title').textContent=tr("Learn");
+  $('backLink').href='../';$('backLink').setAttribute('aria-label',tr("Home"));$('backLink').onclick=null;
   if(location.hash==='#play')history.replaceState(null,'',location.pathname);
   paintMap(false);
   center(saved[level]===4 && level<159?level+1:level);
@@ -247,25 +247,25 @@ function challenge(){
   const {d,x,a}=exercise;
   if(moves){
     const {i,v}=moves[0];
-    const ask=selection<0||boardValues[selection]?'Select an empty cell.':
-      finalRound()&&showAll?'Toggle notes at '+pos(selection)+'.':'Place a digit at '+pos(selection)+'.';
+    const ask=selection<0||boardValues[selection]?tr("Select an empty cell."):
+      finalRound()&&showAll?tr("Toggle notes at {0}.", pos(selection)):tr("Place a digit at {0}.", pos(selection));
     return {free:true,i,v,ask};
   }
-  if(hunt)return {i:hunt.targets.find(i=>!found.has(i)),ask:'Tap the pattern · '+found.size+' of '+hunt.targets.length+' cells'};
+  if(hunt)return {i:hunt.targets.find(i=>!found.has(i)),ask:tr("Tap the pattern · {0} of {1} cells", found.size, hunt.targets.length)};
   if(tracing()){
     const path=paths()[branch], [i,v]=path[step],[last,prev]=path[step-1];
-    return {i,v,ask:'Which number follows at '+pos(i)+'?',intro:(topic===14?'Test the case where '+pos(path[0][0])+' is not '+d[0]+' so it must be '+path[0][1]+'. ':'Suppose '+pos(path[0][0])+' is '+path[0][1]+'. ')+pos(i)+' sees '+pos(last)+', so it cannot use '+prev+'.',
-      help:'The notes at '+pos(i)+' are '+info.c[i].join(' and ')+'. Remove '+prev+'.',reason:pos(last)+' = '+prev+' leaves only '+v+' at '+pos(i)+' on this path.'};
+    return {i,v,ask:tr("Which number follows at {0}?", pos(i)),intro:tr("{0}{1} sees {2}, so it cannot use {3}.", topic===14?tr("Test the case where {0} is not {1} so it must be {2}. ", pos(path[0][0]), d[0], path[0][1]):tr("Suppose {0} is {1}. ", pos(path[0][0]), path[0][1]), pos(i), pos(last), prev),
+      help:tr("The notes at {0} are {1}. Remove {2}.", pos(i), info.c[i].join(tr(" and ")), prev),reason:tr("{0} = {1} leaves only {2} at {3} on this path.", pos(last), prev, v, pos(i))};
   }
   const v=a[0];
   if(level%10===7){
-    const action=info.place?'Enter a digit':'Remove a note';
-    const ask=selection<0||boardValues[selection]?'Select an empty cell.':action+' at '+pos(selection)+'.';
+    const action=info.place?tr("Enter a digit"):tr("Remove a note");
+    const ask=selection<0||boardValues[selection]?tr("Select an empty cell."):tr("{0} at {1}.", action, pos(selection));
     return {free:true,i:x,v,ask};
   }
   const at=selection<0?x:selection;
-  const ask=boardValues[at]?'Select an empty cell.':'Place a digit at '+pos(at)+'.';
-  return {i:x,v,ask:info.place?ask:'Which note can you remove at '+pos(x)+'?'};
+  const ask=boardValues[at]?tr("Select an empty cell."):tr("Place a digit at {0}.", pos(at));
+  return {i:x,v,ask:info.place?ask:tr("Which note can you remove at {0}?", pos(x))};
 }
 // A tap can identify a pattern, but only a digit entry can solve a challenge.
 function chooseCell(i){
@@ -334,15 +334,15 @@ function advance(){
   }
   if(id%4!==3){start(id+1);return;}
   const last=level===159;
-  $('doneCount').textContent=topics[topic][0]+' · '+done(topic)+'/10 levels';
-  $('completeTitle').textContent=saved.every(v=>v===4)?'Course complete!':'Level '+(level%10+1)+' complete!';
+  $('doneCount').textContent=tr("{0} · {1}/10 levels", topics[topic][0], done(topic));
+  $('completeTitle').textContent=saved.every(v=>v===4)?tr("Course complete!"):tr("Level {0} complete!", level%10+1);
   $('recap').textContent=topics[topic][2];
   const destination=last?current():level+1;
   const targetTopic=Math.floor(destination/10);
   const nextButton=$('nextLevel');
   nextButton.hidden=last&&saved.every(v=>v===4);
   nextButton.style.setProperty('--tone',colors[targetTopic]);
-  nextButton.textContent=targetTopic!==topic?topics[targetTopic][0]+' →':'Next lesson →';
+  nextButton.textContent=targetTopic!==topic?topics[targetTopic][0]+' →':tr("Next lesson →");
   nextButton.onclick=()=>{$('finish').close();openLevel(destination,false);};
   $('finish').showModal();
   celebrate();
@@ -351,15 +351,15 @@ $('return').onclick=backToMap;
 $('finish').oncancel=e=>{e.preventDefault();backToMap();};
 function explainMiss(q){
   const [i,v]=wrong;
-  if(hunt)return hunt.area.includes(i)?'The notes at '+pos(i)+' are '+info.c[i].join(', ')+'. '+hunt.prompt:'Check the blue area. '+hunt.prompt;
+  if(hunt)return hunt.area.includes(i)?tr("The notes at {0} are {1}. {2}", pos(i), info.c[i].join(', '), hunt.prompt):tr("Check the blue area. {0}", hunt.prompt);
   const conflict=cells.find(j=>sees(i,j)&&boardValues[j]===v);
   if(conflict!==undefined){
-    return pos(conflict)+' already contains '+v+'. That rules it out at '+pos(i)+'.';
+    return tr("{0} already contains {1}. That rules it out at {2}.", pos(conflict), v, pos(i));
   }
   if(tracing())return q.help;
-  if(info.place)return i===q.i?info.hint:'That digit doesn’t fit at '+pos(i)+'. Try the yellow cell at '+pos(q.i)+'.';
-  if(exercise.p.includes(i)&&topic!==6&&topic!==13)return 'That note helps form the pattern. Look for its effect outside the highlighted cells.';
-  return 'This pattern does not rule out '+v+' at '+pos(i)+'. '+info.hint;
+  if(info.place)return i===q.i?info.hint:tr("That digit doesn’t fit at {0}. Try the yellow cell at {1}.", pos(i), pos(q.i));
+  if(exercise.p.includes(i)&&topic!==6&&topic!==13)return tr("That note helps form the pattern. Look for its effect outside the highlighted cells.");
+  return tr("This pattern does not rule out {0} at {1}. {2}", v, pos(i), info.hint);
 }
 function render(){
   const q=challenge(),{d,g}=exercise;
@@ -381,47 +381,47 @@ function render(){
   const area=hunt?hunt.area:lesson>=9&&!assisted?[]:
     topic===1&&q.free&&!assisted?units[row(exercise.x)]:proof.region;
   const reason=trace?q.reason:move&&!proof.place?proof.proof+' '+move.reason:proof.proof;
-  const action=trace?'Test ':placing?'Place ':'Remove ';
-  $('stage').textContent='Level '+lesson+' · '+levels[lesson-1];
-  $('round').textContent='Challenge '+(id%4+1)+'/4';
+  const action=trace?tr("Test "):placing?tr("Place "):tr("Remove ");
+  $('stage').textContent=tr("Level {0} · {1}", lesson, levels[lesson-1]);
+  $('round').textContent=tr("Challenge {0}/4", id%4+1);
   $('progress').value=id%4+Number(solved&&!trace);
   if(sideMove!==null){
-    const next=goal>=0?'Now find the digit for the yellow cell at '+pos(goal)+'.':
-      'For this challenge, find a different move using '+topics[topic][0]+(lesson<9?' in the blue area.':'.');
-    speak('Nice find!',boardValues[sideMove]+' is correct at '+pos(sideMove)+'. '+next);
+    const next=goal>=0?tr("Now find the digit for the yellow cell at {0}.", pos(goal)):
+      tr("For this challenge, find a different move using {0}{1}", topics[topic][0], lesson<9?tr(" in the blue area."):'.');
+    speak(tr("Nice find!"),tr("{0} is correct at {1}. {2}", boardValues[sideMove], pos(sideMove), next));
     $('panel').dataset.state='extra';
   }
-  else if(phase==='wrong')speak('Try again',lesson>=9?'That move doesn’t follow from '+topics[topic][0]+'. Check the pattern and try another move.':explainMiss(q));
+  else if(phase==='wrong')speak(tr("Try again"),lesson>=9?tr("That move doesn’t follow from {0}. Check the pattern and try another move.", topics[topic][0]):explainMiss(q));
   else if(hunt){
-    if(reveal)speak('Find these cells',hunt.targets.map(pos).join(', ')+'. '+info.hint);
-    else if(hint)speak('Look closer',info.hint);
-    else speak('Spot the pattern',hunt.prompt);
+    if(reveal)speak(tr("Find these cells"),hunt.targets.map(pos).join(', ')+'. '+info.hint);
+    else if(hint)speak(tr("Look closer"),info.hint);
+    else speak(tr("Spot the pattern"),hunt.prompt);
   }
-  else if(finished)speak((solved?'✓ Correct · ':'Solution · ')+action+answer+(placing?' at ':' from ')+pos(target),reason);
-  else if(hint)speak(hint===1?'Look closer':'One more clue',hint===1?q.help||info.hint:reason);
-  else if(moves&&lesson<9)speak(topics[topic][1],'Find a '+topics[topic][0]+' in the blue area. Select its cell and enter the digit.');
-  else if(moves)speak(final?'Your turn':'Find a placement','Use '+topics[topic][0]+' to find a cell and its digit.'+(proof.place?'':' Look for a single after eliminating notes.'));
-  else if(trace)speak((topic===14?'Trace the chain':'Path '+(branch+1)+' of 2')+' · Step '+step+' of '+(path.length-1),q.intro);
+  else if(finished)speak((solved?tr("✓ Correct · "):tr("Solution · "))+action+answer+(placing?tr(" at "):tr(" from "))+pos(target),reason);
+  else if(hint)speak(hint===1?tr("Look closer"):tr("One more clue"),hint===1?q.help||info.hint:reason);
+  else if(moves&&lesson<9)speak(topics[topic][1],tr("Find a {0} in the blue area. Select its cell and enter the digit.", topics[topic][0]));
+  else if(moves)speak(final?tr("Your turn"):tr("Find a placement"),tr("Use {0} to find a cell and its digit.{1}", topics[topic][0], proof.place?'':tr(" Look for a single after eliminating notes.")));
+  else if(trace)speak(tr("{0} · Step {1} of {2}", topic===14?tr("Trace the chain"):tr("Path {0} of 2", branch+1), step, path.length-1),q.intro);
   else if(early){
     const clue=[
-      'Check the blue area. Which digit from 1 to 9 is missing?',
-      'Check the yellow cell’s row, column and box. Which digit is still available?',
-      'Look at the blue area. Which digit can go only in the yellow cell?'
+      tr("Check the blue area. Which digit from 1 to 9 is missing?"),
+      tr("Check the yellow cell’s row, column and box. Which digit is still available?"),
+      tr("Look at the blue area. Which digit can go only in the yellow cell?")
     ][topic]||topics[topic][2];
     speak(topics[topic][1],lesson===1?topics[topic][2]:clue);
   }
-  else if(q.free)speak(topics[topic][1],info.place?'Find the digit both paths force in the teal pattern.':'Use the teal pattern to rule out a pencil mark.');
-  else if(topic===15)speak('Bring the paths together',info.focus);
-  else if(topic===14)speak('Now remove a note','Either the first end is '+d[0]+', or the last end must be '+d[0]+'. Look for a cell that sees both ends.');
-  else if(topic===2)speak('Which digit belongs here?','Which digit has only one possible spot in the blue area?');
-  else speak(info.focus,lesson<=5?topics[topic][2]:info.place?'Check the highlighted area.':'Use the pencil marks to find a note this pattern rules out.');
-  $('task').textContent=finished?(reveal?'Try it yourself to finish this challenge.':trace?'This digit follows from your assumption.':placing?'You found the forced digit.':'You ruled out a note.') : q.ask;
+  else if(q.free)speak(topics[topic][1],info.place?tr("Find the digit both paths force in the teal pattern."):tr("Use the teal pattern to rule out a pencil mark."));
+  else if(topic===15)speak(tr("Bring the paths together"),info.focus);
+  else if(topic===14)speak(tr("Now remove a note"),tr("Either the first end is {0}, or the last end must be {1}. Look for a cell that sees both ends.", d[0], d[0]));
+  else if(topic===2)speak(tr("Which digit belongs here?"),tr("Which digit has only one possible spot in the blue area?"));
+  else speak(info.focus,lesson<=5?topics[topic][2]:info.place?tr("Check the highlighted area."):tr("Use the pencil marks to find a note this pattern rules out."));
+  $('task').textContent=finished?(reveal?tr("Try it yourself to finish this challenge."):trace?tr("This digit follows from your assumption."):placing?tr("You found the forced digit."):tr("You ruled out a note.")) : q.ask;
   $('rule').hidden=final;
   $('notes').hidden=final?phase!=='ask':topic===0;
-  $('notes').textContent=final?(showAll?'Notes on':'Notes off'):showAll?(lesson===9?'Hide notes':'Focus view'):'All notes';
+  $('notes').textContent=final?(showAll?tr("Notes on"):tr("Notes off")):showAll?(lesson===9?tr("Hide notes"):tr("Focus view")):tr("All notes");
   $('notes').setAttribute('aria-pressed',String(showAll));
-  $('legend').textContent=lesson>=9&&!assisted?(selection>=0?'Selected '+pos(selection):''):
-    hunt?'Blue = search area · Teal = found':trace?'Purple = assumed · Gold = next':topic<=2?'Blue = focus area'+(goal>=0?' · Yellow = target':''):showPattern?'Teal = pattern'+(goal>=0?' · Yellow = target':''):'Yellow = target';
+  $('legend').textContent=lesson>=9&&!assisted?(selection>=0?tr("Selected {0}", pos(selection)):''):
+    hunt?tr("Blue = search area · Teal = found"):trace?tr("Purple = assumed · Gold = next"):topic<=2?tr("Blue = focus area{0}", goal>=0?tr(" · Yellow = target"):''):showPattern?tr("Teal = pattern{0}", goal>=0?tr(" · Yellow = target"):''):tr("Yellow = target");
   const givenDigits=trace?new Map(path.slice(0,step)):new Map();
   const cut=finished&&!placing&&!hunt;
   const board=cells.map(i=>{
@@ -460,8 +460,8 @@ function render(){
       }
       if(visible.length)cell.classList.add('notes');
     }
-    const label=digit?' digit '+digit:visible.length?' notes '+visible.join(', '):' empty';
-    cell.setAttribute('aria-label',pos(i)+label+(given&&!+g[i]?', correct extra move':''));
+    const label=digit?tr(" digit {0}", digit):visible.length?tr(" notes {0}", visible.join(', ')):tr(" empty");
+    cell.setAttribute('aria-label',pos(i)+label+(given&&!+g[i]?tr(", correct extra move"):''));
     return cell;
   });
   $('board').replaceChildren(...board);
@@ -486,16 +486,16 @@ function render(){
   $('pad').replaceChildren(...digits.map(v=>{
     const b=button(v,()=>respond(v),wrong?.[1]===v?'bad':'');
     b.disabled=phase!=='ask'||entry<0||!!boardValues[entry];
-    b.setAttribute('aria-label',(final&&showAll?'Toggle note ':action)+v);return b;
+    b.setAttribute('aria-label',(final&&showAll?tr("Toggle note "):action)+v);return b;
   }));
-  const retry=button('Retry',reset,'retry');
-  const revealButton=button('Solution',()=>{phase='reveal';wrong=null;sideMove=null;render();});
-  const help=button(hint?'Another hint':'Hint',()=>{hint++;sideMove=null;render();});
+  const retry=button(tr("Retry"),reset,'retry');
+  const revealButton=button(tr("Solution"),()=>{phase='reveal';wrong=null;sideMove=null;render();});
+  const help=button(hint?tr("Another hint"):tr("Hint"),()=>{hint++;sideMove=null;render();});
   if(final&&!solved)$('actions').replaceChildren(...(phase==='wrong'?[retry]:[]));
   else if(phase==='wrong')$('actions').replaceChildren(revealButton,retry);
   else if(reveal)$('actions').replaceChildren(retry);
-  else if(solved)$('actions').replaceChildren(button(trace?'Continue →':id%4===3?'Finish level →':'Next challenge →',advance,'primary'));
-  else $('actions').replaceChildren(...(hint<2?[help,revealButton]:[revealButton,button('Try again',reset)]));
+  else if(solved)$('actions').replaceChildren(button(trace?tr("Continue →"):id%4===3?tr("Finish level →"):tr("Next challenge →"),advance,'primary'));
+  else $('actions').replaceChildren(...(hint<2?[help,revealButton]:[revealButton,button(tr("Try again"),reset)]));
 }
 $('notes').onclick=()=>{showAll=!showAll;render();};
 document.addEventListener('keydown',e=>{
@@ -526,14 +526,14 @@ async function load(){
   $('menu').disabled=true;
   try{
     const response=await fetch('./positions.json');
-    if(!response.ok)throw Error('Lesson data unavailable');
+    if(!response.ok)throw Error(tr("Lesson data unavailable"));
     bank=await response.json();
     readLocal();paintMap();sync();
     $('menu').disabled=false;
     if(location.hash==='#play')history.replaceState(null,'',location.pathname);
   }catch{
-    $('welcome').textContent='Couldn’t open the lessons. Check your connection and try again.';
-    $('go').disabled=false;$('go').textContent='Retry';$('go').onclick=()=>location.reload();
+    $('welcome').textContent=tr("Couldn’t open the lessons. Check your connection and try again.");
+    $('go').disabled=false;$('go').textContent=tr("Retry");$('go').onclick=()=>location.reload();
   }
 }
 load();

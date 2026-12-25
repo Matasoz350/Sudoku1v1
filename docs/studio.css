@@ -504,7 +504,7 @@ body:has(:is(#challenge,#lobby):not([hidden])) main { padding:clamp(0px,3svh,32p
   clip-path:inset(50%);
 }
 #lobby.starting #countIn:empty::before {
-  content:"Get ready";
+  content:var(--ready-label,"Get ready");
   font:750 1.4rem system-ui;
   letter-spacing:-.03em;
 }

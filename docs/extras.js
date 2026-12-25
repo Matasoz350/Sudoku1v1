@@ -30,17 +30,17 @@ function gameIcon(key) {
 }
 document.querySelector('[data-page="career"] .menu-icon').append(gameIcon('cup'));
 const achievements=[
-  ['Flawless','Win or solve without a mistake','target'],
-  ['Speed Demon','Solve in under 3 minutes','bolt'],
-  ['Unstoppable','Win 5 duels in a row','flame'],
-  ['Mastermind','Solve an Extreme puzzle','mind'],
-  ['Perfect Team','Finish 10 Co-op puzzles','team'],
-  ['Champion','Win a tournament','cup']
+  ['Flawless',"Win or solve without a mistake",'target'],
+  ['Speed Demon',"Solve in under 3 minutes",'bolt'],
+  ['Unstoppable',"Win 5 duels in a row",'flame'],
+  ['Mastermind',"Solve an Extreme puzzle",'mind'],
+  ['Perfect Team',"Finish 10 Co-op puzzles",'team'],
+  ['Champion',"Win a tournament",'cup']
 ];
 // Preserve the reaction codes understood by existing clients and the Worker.
 const reactions=[
-  ['👏','clap','Applause'],['🤝','team','Teamwork'],['🔥','flame','On fire'],
-  ['😮','wow','Wow'],['👍','like','Thumbs up']
+  ['👏','clap',"Applause"],['🤝','team',"Teamwork"],['🔥','flame',"On fire"],
+  ['😮','wow',"Wow"],['👍','like',"Thumbs up"]
 ];
 function action(label,fn,cls=''){
   const b=make('button',label,cls);
@@ -81,9 +81,9 @@ function option(key,label,fallback=false){
   row.append(input);return row;
 }
 function preferences(){
-  return [option('music','Ambient music'),...(navigator.vibrate?[option('haptics','Vibration')]:[]),
-    option('clean','Auto-remove pencil notes',true),option('counts','Remaining digits'),
-    option('focus','Focus mode'),option('reduce','Reduce motion')];
+  return [option('music',tr("Ambient music")),...(navigator.vibrate?[option('haptics',tr("Vibration"))]:[]),
+    option('clean',tr("Auto-remove pencil notes"),true),option('counts',tr("Remaining digits")),
+    option('focus',tr("Focus mode")),option('reduce',tr("Reduce motion"))];
 }
 function applyOptions(){
   rootUI.classList.toggle('still',enabled('reduce'));
@@ -128,13 +128,15 @@ function setFace(look){
   const avatar=make('span','','face');drawFace(avatar,look.avatar);
   avatar.dataset.frame=look.frame;
   btn.prepend(avatar);
-  btn.title=look.title;
+  btn.title=tr(look.title);
 }
 function meter(data){
   const card=make('div','','xp');
   const bar=make('progress');bar.max=500;bar.value=data.xp%500;
-  bar.setAttribute('aria-label','Progress to next level');
-  card.append(make('strong','Level '+data.level),make('span',data.xp%500+' / 500 XP'),bar);
+  bar.setAttribute('aria-label',tr("Progress to next level"));
+  const heading=make('strong',tr("Level {0}", data.level));
+  heading.dataset.rewardLevel=data.level;
+  card.append(heading,make('span',data.xp%500+' / 500 XP'),bar);
   return card;
 }
 function career(content,data,me,api){
@@ -143,61 +145,61 @@ function career(content,data,me,api){
   const preview=make('div','','identity'),icon=make('span','','face'),title=make('small');
   const name=make('strong',me.name);
   name.append(title);preview.append(icon,name);
-  const streak=make('span',data.streak+' day'+(data.streak===1?'':'s'),'streak');
+  const streak=make('span',data.streak+tr(data.streak===1?" day":" days"),'streak');
   streak.prepend(gameIcon('flame'));
   preview.append(streak);
-  wrap.append(preview,meter(data),make('p','Earn 100 XP per win or solve, 20 extra for zero mistakes and 30 extra for the daily puzzle.'));
+  wrap.append(preview,meter(data),make('p',tr("Earn 100 XP per win or solve, 20 extra for zero mistakes and 30 extra for the daily puzzle.")));
   function chooseStyle(key,heading,values){
     const list=make('div','','choices');
     for(const [index,value] of values.entries()){
-      const btn=action(value,()=>{
+      const btn=action(tr(value),()=>{
         look[key]=value;
         for(const b of list.children)b.setAttribute('aria-pressed',String(b===btn));
         update();
       });
       if(key==='avatar')drawFace(btn,value);
-      btn.setAttribute('aria-label',value);
+      btn.setAttribute('aria-label',tr(value));
       btn.setAttribute('aria-pressed',String(look[key]===value));
-      if(key==='frame' && index>=data.level){btn.disabled=true;btn.append(' · L'+(index+1));}
+      if(key==='frame' && index>=data.level){btn.disabled=true;btn.append(' · '+tr('Level {0}',index+1));}
       list.append(btn);
     }
     wrap.append(make('h3',heading),list);
   }
-  function update(){drawFace(icon,look.avatar);icon.dataset.frame=look.frame;title.textContent=look.title;save.textContent='Save style';}
-  const save=action('Save style',async()=>{
+  function update(){drawFace(icon,look.avatar);icon.dataset.frame=look.frame;title.textContent=tr(look.title);save.textContent=tr("Save style");}
+  const save=action(tr("Save style"),async()=>{
     save.disabled=true;
-    try{me.look=await api('look',look);setFace(me.look);save.textContent='Saved ✓';}
-    catch(e){save.textContent=e.message;}finally{save.disabled=false;}
+    try{me.look=await api('look',look);setFace(me.look);save.textContent=tr("Saved ✓");}
+    catch(e){save.textContent=tr(e.message);}finally{save.disabled=false;}
   },'primary');
-  chooseStyle('avatar','Avatar',Object.keys(faces));
-  chooseStyle('frame','Frame',['Plain','Copper','Silver','Gold']);
-  chooseStyle('title','Player title',['Player',...data.badges]);
-  update();wrap.append(save,make('h3','Achievements · '+data.badges.length+'/6'));
+  chooseStyle('avatar',tr("Avatar"),Object.keys(faces));
+  chooseStyle('frame',tr("Frame"),['Plain','Copper','Silver','Gold']);
+  chooseStyle('title',tr("Player title"),['Player',...data.badges]);
+  update();wrap.append(save,make('h3',tr("Achievements · {0}/6", data.badges.length)));
   for(const [badge,description,symbol] of achievements){
     const earned=data.badges.includes(badge);
     const item=make('div','','badgeCard'+(earned?' earned':''));
-    const label=make('strong',badge);label.append(make('small',description));
-    const status=make('small',earned?'':'Locked');
-    if(earned){status.setAttribute('aria-label','Unlocked');status.append(gameIcon('check'));}
+    const label=make('strong',tr(badge));label.append(make('small',tr(description)));
+    const status=make('small',earned?'':tr("Locked"));
+    if(earned){status.setAttribute('aria-label',tr("Unlocked"));status.append(gameIcon('check'));}
     item.append(gameIcon(symbol),label,status);
     wrap.append(item);
   }
   content.replaceChildren(wrap);
 }
 async function versus(friend){
-  const body=sheet('You vs '+friend.name),list=make('div','','skeleton');
+  const body=sheet(tr("You vs {0}", friend.name)),list=make('div','','skeleton');
   body.append(list);
   try{
     const rows=await playerAPI('versus',{code:friend.code});
     list.className='';
     const wins=rows.filter(r=>r.outcome==='Won').length,losses=rows.filter(r=>r.outcome==='Lost').length;
-    list.append(make('h3',wins+' wins · '+losses+' losses · '+(rows.length-wins-losses)+' draws'));
-    if(!rows.length)list.append(make('p','Play a duel or Tile Rush together to start your record.'));
+    list.append(make('h3',tr("{0} wins · {1} losses · {2} draws", wins, losses, rows.length-wins-losses)));
+    if(!rows.length)list.append(make('p',tr("Play a duel or Tile Rush together to start your record.")));
     for(const r of rows){
-      const row=make('div',r.mode+' · '+r.level,'historyLine');
-      row.append(make('strong',r.outcome),make('small',new Date(r.ended).toLocaleDateString()));list.append(row);
+      const row=make('div',tr(r.mode)+' · '+tr(r.level),'historyLine');
+      row.append(make('strong',tr(r.outcome)),make('small',new Date(r.ended).toLocaleDateString(document.documentElement.lang)));list.append(row);
     }
-  }catch(e){list.className='';list.textContent=e.message;}
+  }catch(e){list.className='';list.textContent=tr(e.message);}
 }
 function openDaily(day){
   if(!navigator.onLine)return;
@@ -206,27 +208,31 @@ function openDaily(day){
   createRoom(true,'',false,false,'&daily=1');
 }
 const utcDay=()=>new Date().toISOString().slice(0,10);
-$('todayLabel').textContent=new Date().toLocaleDateString('en',{day:'numeric',month:'short',timeZone:'UTC'});
+function updateToday(){
+  $('todayLabel').textContent=new Date().toLocaleDateString(document.documentElement.lang,{day:'numeric',month:'short',timeZone:'UTC'});
+}
+updateToday();
 $('dailyOpen').onclick=async()=>{
-  const body=sheet('Daily challenge'),wrap=make('div','','skeleton');
+  const body=sheet(tr("Daily challenge")),wrap=make('div','','skeleton');
   body.append(wrap);
   const member=localStorage.getItem('sudoku-login');
   let data={day:utcDay(),calendar:[],leaders:[]};
   if(member){
-    try{data=await playerAPI('daily');}catch(e){wrap.className='';wrap.textContent='Connect and sign in to load your daily puzzle.';return;}
+    try{data=await playerAPI('daily');}catch(e){wrap.className='';wrap.textContent=tr("Connect and sign in to load your daily puzzle.");return;}
   }
   const {day,leaders,calendar}=data;
   const date=new Date(day+'T00:00:00Z'),weekend=[0,6].includes(date.getUTCDay());
   const done=calendar.some(r=>r.day===day);
   wrap.className='daily';
-  wrap.append(make('h3',weekend?'Weekend special · Hard':'Today · Medium'),make('p','One puzzle for everyone. Resets at midnight UTC. Your first finish counts.'));
-  const play=action(done?'Completed':localStorage.getItem(resumeSlot()+':daily:'+day)?'Continue challenge':'Play today’s puzzle',()=>openDaily(day),'primary');
+  wrap.append(make('h3',weekend?tr("Weekend special · Hard"):tr("Today · Medium")),make('p',tr("One puzzle for everyone. Resets at midnight UTC. Your first finish counts.")));
+  const play=action(done?tr("Completed"):localStorage.getItem(resumeSlot()+':daily:'+day)?tr("Continue challenge"):tr("Play today’s puzzle"),()=>openDaily(day),'primary');
   play.disabled=done||!navigator.onLine;wrap.append(play);
-  if(!member)wrap.append(make('p','Sign in through Profile to collect medals and compare times with friends.'));
+  if(!member)wrap.append(make('p',tr("Sign in through Profile to collect medals and compare times with friends.")));
   const month=day.slice(0,7);
   date.setUTCDate(1);
   const grid=make('div','','calendar');
-  for(const d of ['M','T','W','T','F','S','S'])grid.append(make('small',d));
+  const weekday=new Intl.DateTimeFormat(document.documentElement.lang,{weekday:'narrow',timeZone:'UTC'});
+  for(let d=1;d<=7;d++)grid.append(make('small',weekday.format(Date.UTC(2024,0,d))));
   for(let i=0;i<(date.getUTCDay()+6)%7;i++)grid.append(make('span'));
   while(date.toISOString().startsWith(month)){
     const iso=date.toISOString().slice(0,10),entry=calendar.find(c=>c.day===iso);
@@ -235,23 +241,23 @@ $('dailyOpen').onclick=async()=>{
     if(entry){
       const tier=entry.mistakes?'silver':'gold';
       cell.classList.add('medalled',tier);
-      cell.title=iso+' · '+(entry.mistakes?'Completed':'No mistakes');
+      cell.title=iso+' · '+(entry.mistakes?tr("Completed"):tr("No mistakes"));
       cell.setAttribute('role','img');
       cell.setAttribute('aria-label',cell.title);
     }
     grid.append(cell);date.setUTCDate(date.getUTCDate()+1);
   }
   const legend=make('div','','dayLegend');
-  for(const [tier,label] of [['gold','No mistakes'],['silver','Completed']]){
+  for(const [tier,label] of [['gold',tr("No mistakes")],['silver',tr("Completed")]]){
     const key=make('small',label);
     key.prepend(make('i','',tier));
     legend.append(key);
   }
-  wrap.append(make('h3',new Date(day).toLocaleDateString('en',{month:'long',year:'numeric',timeZone:'UTC'})),grid,legend,make('h3','Friends today'));
-  if(!leaders.length)wrap.append(make('p','No finishes yet.'));
+  wrap.append(make('h3',new Date(day).toLocaleDateString(document.documentElement.lang,{month:'long',year:'numeric',timeZone:'UTC'})),grid,legend,make('h3',tr("Friends today")));
+  if(!leaders.length)wrap.append(make('p',tr("No finishes yet.")));
   leaders.forEach((r,i)=>{
-    const row=make('div',(i+1)+'. '+(r.self?'You':r.name),'historyLine');
-    row.append(make('strong',formatTime(Math.floor(r.solve/1000))),make('small',r.mistakes+(r.mistakes===1?' mistake':' mistakes')));wrap.append(row);
+    const row=make('div',(i+1)+'. '+(r.self?tr("You"):r.name),'historyLine');
+    row.append(make('strong',formatTime(Math.floor(r.solve/1000))),make('small',r.mistakes+(r.mistakes===1?tr(" mistake"):tr(" mistakes"))));wrap.append(row);
   });
 };
 
@@ -277,26 +283,26 @@ function smartHint(){
   const board=state.board.map((v,i)=>state.wrong[i]?0:v);
   const blanks=board.flatMap((v,i)=>v?[]:[i]);
   const options=blanks.map(i=>({i,digits:[1,2,3,4,5,6,7,8,9].filter(d=>!board.some((n,j)=>n===d&&highlightsTile(i,j)))}));
-  const pos=i=>'Row '+(Math.floor(i/9)+1)+', column '+(i%9+1);
+  const pos=i=>tr("Row {0}, column {1}", Math.floor(i/9)+1, i%9+1);
   function hint(i,text){choose(i);return pos(i)+'. '+text;}
-  for(const {i,digits} of options)if(digits.length===1)return hint(i,'The row, column and block already contain every digit except '+digits[0]+'.');
+  for(const {i,digits} of options)if(digits.length===1)return hint(i,tr("The row, column and block already contain every digit except {0}.", digits[0]));
   for(const {i,digits} of options)for(const d of digits)for(const [unit,group] of [
     ['row',j=>Math.floor(j/9)],['column',j=>j%9],['block',j=>3*Math.floor(j/27)+Math.floor(j%9/3)]]){
     if(!options.some(o=>o.i!==i&&group(i)===group(o.i)&&o.digits.includes(d)))
-      return hint(i,'Every other open tile in this '+unit+' is ruled out for '+d+'. Only this tile can hold it.');
+      return hint(i,tr("Every other open tile in this {0} is ruled out for {1}. Only this tile can hold it.", tr(unit), d));
   }
   const best=options.sort((a,b)=>a.digits.length-b.digits.length)[0];
-  return best?hint(best.i,'Try pencil notes. Only '+best.digits.join(', ')+' fit the visible clues here. Compare them with nearby tiles.'):'Puzzle complete.';
+  return best?hint(best.i,tr("Try pencil notes. Only {0} fit the visible clues here. Compare them with nearby tiles.", best.digits.join(', '))):tr("Puzzle complete.");
 }
 let reactTimer;
 function showReaction({icon,name}){
-  const node=$('reaction');node.hidden=false;node.textContent=name;
+  const node=$('reaction');node.hidden=false;node.textContent=guestName(name);
   const reaction=reactions.find(([code])=>code===icon);
   if(reaction){
     const art=gameIcon(reaction[1]);
     art.removeAttribute('aria-hidden');
     art.setAttribute('role','img');
-    art.setAttribute('aria-label',reaction[2]);
+    art.setAttribute('aria-label',tr(reaction[2]));
     node.append(art);
   }
   if(!reduced())node.animate([{opacity:0,translate:'0 12px'},{opacity:1,translate:'0'}],220);
@@ -304,19 +310,19 @@ function showReaction({icon,name}){
 }
 function audience(){
   const box=$('audience');if(!box)return;
-  const toggle=action(state.audience?'Stop sharing':'Allow spectators',()=>send({type:'audience',enabled:!state.audience}));
-  box.replaceChildren(make('h3','Spectators'),make('p','Both players must agree. Anyone with the watch link can see both boards until this match ends or either player stops sharing.'),toggle);
-  if(state.ticket)box.append(action('Copy watch link',async e=>{
+  const toggle=action(state.audience?tr("Stop sharing"):tr("Allow spectators"),()=>send({type:'audience',enabled:!state.audience}));
+  box.replaceChildren(make('h3',tr("Spectators")),make('p',tr("Both players must agree. Anyone with the watch link can see both boards until this match ends or either player stops sharing.")),toggle);
+  if(state.ticket)box.append(action(tr("Copy watch link"),async e=>{
     const button=e.currentTarget;
     const url=new URL(location.pathname,location.origin);
     url.searchParams.set('watch',room);url.searchParams.set('ticket',state.ticket);
-    try{await navigator.clipboard.writeText(url.href);button.textContent='Copied ✓';}
+    try{await navigator.clipboard.writeText(url.href);button.textContent=tr("Copied ✓");}
     catch{box.append(make('p',url.href));}
   },'primary'));
-  else if(state.audience)box.append(make('p','Waiting for the other player to allow spectators.'));
+  else if(state.audience)box.append(make('p',tr("Waiting for the other player to allow spectators.")));
 }
 $('playOptions').onclick=()=>{
-  const body=sheet('Game options');
+  const body=sheet(tr("Game options"));
   if(matchMedia('(orientation:landscape) and (any-pointer:coarse)').matches){
     if(!$('seriesScore').hidden)body.append(make('p',$('seriesScore').textContent));
     const bell=$('activityBell');
@@ -326,7 +332,7 @@ $('playOptions').onclick=()=>{
     }));
   }
   if((state.solo && !state.daily) || state.coop){
-    body.append(action('Get a hint',()=>{
+    body.append(action(tr("Get a hint"),()=>{
       const text=smartHint();$('sheet').close();showReaction({name:text,icon:''});
       clearTimeout(reactTimer);reactTimer=setTimeout(()=>$('reaction').hidden=true,7500);
     },'primary'));
@@ -335,15 +341,15 @@ $('playOptions').onclick=()=>{
     const row=make('div','','reactRow');
     for(const [icon,key,label] of reactions){
       const button=action('',()=>{send({type:'react',icon});$('sheet').close();});
-      button.setAttribute('aria-label',label);
-      button.title=label;
+      button.setAttribute('aria-label',tr(label));
+      button.title=tr(label);
       button.append(gameIcon(key));
       row.append(button);
     }
-    body.append(make('h3','Quick reaction'),row);
+    body.append(make('h3',tr("Quick reaction")),row);
   }
-  body.append(make('p','Hold a digit to lock it, then tap tiles to fill them. Tap the locked digit to release it.'),option('focus','Focus mode'),option('counts','Remaining digits'));
-  if(!state.shared)body.append(option('clean','Auto-remove pencil notes',true));
+  body.append(make('p',tr("Hold a digit to lock it, then tap tiles to fill them. Tap the locked digit to release it.")),option('focus',tr("Focus mode")),option('counts',tr("Remaining digits")));
+  if(!state.shared)body.append(option('clean',tr("Auto-remove pencil notes"),true));
   if(!state.solo&&!state.tournament){const box=make('div');box.id='audience';body.append(box);audience();}
 };
 let lastPresence,lastMusic,lastTicket,lastRound;
@@ -356,8 +362,8 @@ function gameExtras(s){
   $('playOptions').hidden=!playing;
   const score=$('seriesScore');
   score.hidden=!s.series||!playing;
-  if(s.series)score.textContent='Series '+s.series[s.seat]+'–'+s.series[1-s.seat];
-  if(!playing&&$('sheet').open&&$('sheetTitle').textContent==='Game options')$('sheet').close();
+  if(s.series)score.textContent=tr("Series ")+s.series[s.seat]+'–'+s.series[1-s.seat];
+  if(!playing&&$('sheet').open&&$('sheetTitle').textContent===tr("Game options"))$('sheet').close();
   if(lastTicket!==String(s.audience)+s.ticket){lastTicket=String(s.audience)+s.ticket;audience();}
   if(s.daily){
     const slot=resumeSlot()+':daily:'+s.daily;
@@ -372,30 +378,30 @@ function miniBoard(name,values,active=-1){
   return card;
 }
 function watchMatch(){
-  const body=sheet('Watching live'),url=new URL(window.SUDOKU_SERVER||location.origin);
+  const body=sheet(tr("Watching live")),url=new URL(window.SUDOKU_SERVER||location.origin);
   url.protocol=url.protocol==='https:'?'wss:':'ws:';url.pathname='/room/'+encodeURIComponent(params.get('watch'));
   const ws=new WebSocket(url);
-  body.append(make('p','Connecting…'));
+  body.append(make('p',tr("Connecting…")));
   ws.onopen=()=>ws.send(JSON.stringify({type:'watch',ticket:params.get('ticket')}));
   ws.onmessage=e=>{
     const msg=JSON.parse(e.data);
     if(msg.type!=='spectate')return;
-    if(!msg.players[0].board){body.textContent=msg.paused?'Game paused':'Waiting for the next move…';return;}
+    if(!msg.players[0].board){body.textContent=msg.paused?tr("Game paused"):tr("Waiting for the next move…");return;}
     const pair=make('div','','pair');
-    msg.players.forEach(p=>pair.append(miniBoard(p.name+' · '+p.filled,p.board)));
+    msg.players.forEach(p=>pair.append(miniBoard(guestName(p.name)+' · '+p.filled,p.board)));
     body.replaceChildren(pair);
-    if(msg.ended){$('sheetTitle').textContent='Match complete';ws.close();}
+    if(msg.ended){$('sheetTitle').textContent=tr("Match complete");ws.close();}
   };
-  ws.onclose=()=>{if($('sheetTitle').textContent==='Watching live')body.textContent='This watch link is unavailable or sharing has ended.';};
+  ws.onclose=()=>{if($('sheetTitle').textContent===tr("Watching live"))body.textContent=tr("This watch link is unavailable or sharing has ended.");};
   $('sheet').addEventListener('close',()=>{ws.close();history.replaceState(null,'',location.pathname);},{once:true});
 }
 if(params.has('watch')&&!room)watchMatch();
 function replay(s){
-  const body=sheet('Match replay'),pair=make('div','','pair'),controls=make('div','','playback');
+  const body=sheet(tr("Match replay")),pair=make('div','','pair'),controls=make('div','','playback');
   let elapsed=0,rate=4,last=performance.now(),playing=true,frame,drawn=-1;
   const end=Math.max(1,s.end-s.start,s.replay.at(-1)[0]),seek=make('input'),time=make('strong');
-  seek.type='range';seek.min=0;seek.max=end;seek.setAttribute('aria-label','Replay position');
-  const play=action('Pause',()=>{if(elapsed>=end)elapsed=0;playing=!playing;});
+  seek.type='range';seek.min=0;seek.max=end;seek.setAttribute('aria-label',tr("Replay position"));
+  const play=action(tr("Pause"),()=>{if(elapsed>=end)elapsed=0;playing=!playing;});
   seek.oninput=()=>{elapsed=Number(seek.value);};
   const speed=action('4×',()=>{rate=({1:2,2:4,4:8,8:16,16:1})[rate];speed.textContent=rate+'×';});
   controls.append(play,time,speed);body.append(pair,seek,controls);
@@ -403,7 +409,7 @@ function replay(s){
     if(playing)elapsed=Math.min(end,elapsed+(t-last)*rate);
     last=t;
     if(elapsed>=end)playing=false;
-    play.textContent=playing?'Pause':elapsed>=end?'Restart':'Play';
+    play.textContent=playing?tr("Pause"):elapsed>=end?tr("Restart"):tr("Play");
     seek.value=elapsed;time.textContent=formatTime(Math.floor(elapsed/1000));
     const steps=s.replay.filter(r=>r[0]<=elapsed);
     if(steps.length!==drawn){
@@ -411,7 +417,7 @@ function replay(s){
       for(const seat of s.solo?[s.seat]:[s.seat,1-s.seat]){
         const board=[...s.clues];let active=-1;
         for(const [,who,i,d,correct] of steps)if(who===seat||correct&&(s.shared||s.coop)){board[i]=d;active=i;}
-        pair.append(miniBoard(seat===s.seat?'You':s.coop?'Partner':'Opponent',board,active));
+        pair.append(miniBoard(seat===s.seat?tr("You"):s.coop?tr("Partner"):tr("Opponent"),board,active));
       }
     }
     frame=requestAnimationFrame(paint);
@@ -419,20 +425,26 @@ function replay(s){
   frame=requestAnimationFrame(paint);
   $('sheet').addEventListener('close',()=>cancelAnimationFrame(frame),{once:true});
 }
-function finishExtras(s,won){
-  const reward=$('reward');reward.replaceChildren();
-  $('replayOpen').hidden=!s.replay?.length;
-  $('replayOpen').onclick=()=>replay(s);
-  if(s.daily)$('rematch').textContent='Play regular solo';
-  if(s.series)$('resultTime').append(make('strong','Series · '+s.series[s.seat]+' – '+s.series[1-s.seat]));
+function resultDetails(s){
+  if(s.series)$('resultTime').append(make('strong',tr("Series · ")+s.series[s.seat]+' – '+s.series[1-s.seat]));
   if(!s.coop){
-    const row=make('tr');row.append(make('th','Accuracy'));
+    const row=make('tr');row.append(make('th',tr("Accuracy")));
     for(const seat of s.solo?[s.seat]:[s.seat,1-s.seat]){
       const {filled,mistakes}=s.stats[seat];
       row.append(make('td',filled+mistakes?Math.round(100*filled/(filled+mistakes))+'%':'—'));
     }
     $('stats').append(row);
   }
+  for(const node of $('reward').querySelectorAll('[data-reward-label]')){
+    node.lastChild.textContent=tr(node.dataset.rewardLabel);
+  }
+  const level=$('reward').querySelector('[data-reward-level]');
+  if(level)level.textContent=tr('Level {0}',level.dataset.rewardLevel);
+}
+function finishExtras(s,won){
+  const reward=$('reward');reward.replaceChildren();
+  $('replayOpen').hidden=!s.replay?.length;
+  $('replayOpen').onclick=()=>replay(s);
   if(won&&!reduced()){
     for(let i=0;i<32;i++){
       const dot=make('i','','confetti');
@@ -452,9 +464,14 @@ function finishExtras(s,won){
       line.className='rewardLine';
       const {xp,record,badges}=data.reward;
       if(xp)line.append(make('strong','+'+xp+' XP'));
-      if(record)line.append(make('strong','New personal best!'));
+      if(record){
+        const best=make('strong',tr('New personal best!'));
+        best.dataset.rewardLabel='New personal best!';
+        line.append(best);
+      }
       for(const b of badges){
-        const award=make('strong',b);
+        const award=make('strong',tr(b));
+        award.dataset.rewardLabel=b;
         award.prepend(gameIcon(achievements.find(([name])=>name===b)?.[2] || 'cup'));
         line.append(award);
       }
@@ -481,19 +498,32 @@ function localBoard(){
       queueMicrotask(()=>adapter.onmessage({data}));
     };
     adapter.readyState=1;adapter.onopen();
-  }).catch(()=>{screen('home');status('Connect once to download offline puzzles.');});
+  }).catch(()=>{screen('home');status(tr("Connect once to download offline puzzles."));});
   return adapter;
 }
-const offlineButton=action('Play offline',()=>createRoom(true,'',false,false,'&offline=1'),'alt offlineButton');
-offlineButton.title='Saved on this device only. No XP or rankings.';
+const offlineButton=action(tr("Play offline"),()=>createRoom(true,'',false,false,'&offline=1'),'alt offlineButton');
+offlineButton.title=tr("Saved on this device only. No XP or rankings.");
 $('makeRoom').after(offlineButton);
+window.addEventListener('duel-language',()=>{
+  updateToday();
+  offlineButton.textContent=tr('Play offline');
+  offlineButton.title=tr('Saved on this device only. No XP or rankings.');
+  if(!$('challenge').hidden){
+    const solo=$('challengeTabs').hidden;
+    $('setupTitle').textContent=tr(solo?'Solo Sudoku':'Challenge a friend');
+    if(solo)$('makeRoom').textContent=tr('Start puzzle');
+    else challengeTab(...['tournamentTab','sharedTab','coopTab'].map(id=>$(id).getAttribute('aria-pressed')==='true'));
+  }
+});
 const localSave=soloSave(resumeSlot()+':local');
 if(localSave){
-  offlineButton.after(action('Resume offline',()=>{sessionStorage.setItem('duel-continue',localSave);location.search=localSave;},'alt offlineButton'));
+  const resumeOffline=action(tr("Resume offline"),()=>{sessionStorage.setItem('duel-continue',localSave);location.search=localSave;},'alt offlineButton');
+  offlineButton.after(resumeOffline);
+  window.addEventListener('duel-language',()=>resumeOffline.textContent=tr('Resume offline'));
   offlineButton.onclick=()=>{
-    const body=sheet('Replace offline puzzle?');
-    body.append(make('p','Starting a new offline puzzle replaces the one saved on this device.'),
-      action('Start new puzzle',()=>createRoom(true,'',false,false,'&offline=1'),'primary'));
+    const body=sheet(tr("Replace offline puzzle?"));
+    body.append(make('p',tr("Starting a new offline puzzle replaces the one saved on this device.")),
+      action(tr("Start new puzzle"),()=>createRoom(true,'',false,false,'&offline=1'),'primary'));
   };
 }
 if(!navigator.onLine){

@@ -3,23 +3,23 @@ let lessonTimer;
 function stopLesson() { clearTimeout(lessonTimer); }
 
 function startLesson(container, finish) {
-  const titles = ['Read the board', 'Place a digit', 'Use pencil notes'];
+  const titles = [tr("Read the board"), tr("Place a digit"), tr("Use pencil notes")];
   const captions = [
     'Some tiles are already filled in. Use them as clues to fill the empty tiles. Every <strong class="term-row">row</strong>, <strong class="term-column">column</strong>, and 3 × 3 <strong class="term-block">block</strong> must contain all nine digits, from 1 to 9, with no repeats.',
     'Look at the middle <strong class="term-row">row</strong>. It already has 1 through 8, so the empty tile must be 9. Tap the empty tile, then tap 9 on the number pad.',
-    'If you’re unsure which digit belongs in a tile, tap the tile and turn Pencil on. Tap a digit to add a small note. Tap it again to erase the note. When you know the answer, turn Pencil off and enter the digit.'
+    "If you’re unsure which digit belongs in a tile, tap the tile and turn Pencil on. Tap a digit to add a small note. Tap it again to erase the note. When you know the answer, turn Pencil off and enter the digit."
   ];
   let step = 0;
   function render() {
     stopLesson();
-    container.innerHTML = '<section class="lesson"><small></small><h3></h3><div class="lesson-grid" aria-hidden="true"></div><div class="lesson-input" aria-hidden="true"><span class="lesson-pencil">Pencil <small>Off</small></span><div></div></div><p></p><footer><button type="button">Previous</button><button type="button">Replay</button><button type="button">Next</button></footer></section>';
+    container.innerHTML = '<section class="lesson"><small></small><h3></h3><div class="lesson-grid" aria-hidden="true"></div><div class="lesson-input" aria-hidden="true"><span class="lesson-pencil">'+tr('Pencil')+' <small>'+tr('Off')+'</small></span><div></div></div><p></p><footer><button type="button">'+tr('Previous')+'</button><button type="button">'+tr('Replay')+'</button><button type="button">Next</button></footer></section>';
     const root = container.firstElementChild;
-    root.querySelector('small').textContent = 'Lesson '+(step+1)+' of 3';
+    root.querySelector('small').textContent = tr("Lesson {0} of 3", step+1);
     const title = root.querySelector('h3');
     title.textContent = titles[step];
     title.tabIndex = -1;
     title.focus({preventScroll:true});
-    root.querySelector('p').innerHTML = captions[step];
+    root.querySelector('p').innerHTML = tr(captions[step]);
     const grid = root.querySelector('.lesson-grid');
     const input = root.querySelector('.lesson-input');
     const pencil = input.firstElementChild;
@@ -49,7 +49,7 @@ function startLesson(container, finish) {
     prev.disabled=step===0;
     prev.onclick=()=>{step--;render();};
     replay.onclick=render;
-    next.textContent=step===2?'Done':'Next';
+    next.textContent=step===2?tr("Done"):tr("Next");
     next.onclick=()=>{if(step===2)finish();else{step++;render();}};
     function draw(phase) {
       bands[0].classList.toggle('revealed',step===0 ? phase>=0 : phase>=1);
@@ -59,7 +59,7 @@ function startLesson(container, finish) {
         const cell=cells[target];cell.classList.toggle('guide-target',phase>=1);
         cell.classList.toggle('guide-note',step===2);
         cell.textContent=step===1?(phase>=2?'9':''):['','','','1','1 4','4'][phase];
-        pencil.querySelector('small').textContent=phase>=2?'On':'Off';
+        pencil.querySelector('small').textContent=phase>=2?tr("On"):tr("Off");
         pencil.classList.toggle('guide-tap',step===2 && phase>=2);
         digits.forEach((key,i)=>key.classList.toggle('guide-tap',step===1?phase===2 && i===8:((phase===3 || phase===5)&&i===0)||(phase===4 && i===3)));
       }

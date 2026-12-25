@@ -1,4 +1,7 @@
 'use strict';
+const tr = globalThis.duelI18n?.t ?? ((key, ...args) =>
+  key.replace(/\{(\d+)\}/g, (_, i) => args[i]));
+
 const $ = id => document.getElementById(id);
 
 // Safari can handle magnification independently of the viewport scale limits.
@@ -135,15 +138,20 @@ window.addEventListener('pageshow',() => {
 function send(message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({round: state?.round, ...message}));
 }
+// The server uses numbered names for guests. Profile names never contain spaces.
+function guestName(name) {
+  const match = /^Player (\d+)$/.exec(name);
+  return match ? tr('Player {0}',match[1]) : name;
+}
 function status(message) { $('status').textContent = message; }
 let lastRushClock, rushNotice;
 function updateRushTurn(turn, deadline, time, active) {
-  const turnLabel = state.winner !== null ? 'Finished' : turn === null ? 'Either player' : turn === state.seat ? 'Your turn' : 'Opponent’s turn';
+  const turnLabel = state.winner !== null ? tr("Finished") : turn === null ? tr("Either player") : turn === state.seat ? tr("Your turn") : tr("Opponent’s turn");
   if (!active) {
     lastRushClock = rushNotice = null;
   } else {
     if (lastRushClock && lastRushClock.turn !== turn && time >= lastRushClock.deadline) {
-      rushNotice = { reason: 'Time’s up', turn, until: lastRushClock.deadline + 2000 };
+      rushNotice = { reason: tr("Time’s up"), turn, until: lastRushClock.deadline + 2000 };
     }
     lastRushClock = { turn, deadline };
   }
@@ -226,7 +234,7 @@ function markCompletedDigits(board, wrong) {
     key.dataset.left=9-counts[digit];
     const complete = counts[digit] === 9;
     key.classList.toggle('complete', complete);
-    key.setAttribute('aria-label', complete ? digit+' complete, all nine placed' : String(digit));
+    key.setAttribute('aria-label', complete ? tr("{0} complete, all nine placed", digit) : String(digit));
   }
 }
 // Only a confirmed new placement can complete these four overlapping groups.
@@ -271,7 +279,7 @@ async function pencilPressed() {
 function togglePencil() {
   pencil = !pencil;
   $('pencil').setAttribute('aria-pressed', String(pencil));
-  $('mode').textContent = pencil ? 'On' : 'Off';
+  $('mode').textContent = pencil ? tr("On") : tr("Off");
 }
 function choose(index, focus = false) {
   boardAudio.unlock();
@@ -317,15 +325,15 @@ function paintBoard(selectionOnly = false) {
       }
       cell.replaceChildren(notes);
     } else cell.textContent = value || '';
-    cell.setAttribute('aria-label', 'Row '+(1+Math.floor(i/9))+', column '+(1+i%9)+', '+
-      (value || (marks ? 'notes '+label.join(', ') : 'empty'))+(owner === 0 ? ', blue' : owner === 1 ? ', red' : '')+(view.wrong?.[i] ? ', incorrect' : '')+(i === partner ? ', selected by your partner' : ''));
+    cell.setAttribute('aria-label', tr("Row {0}, column {1}", 1+Math.floor(i/9), 1+i%9)+', '+
+      (value || (marks ? tr("notes {0}", label.join(', ')) : tr("empty")))+(owner === 0 ? tr(", blue") : owner === 1 ? tr(", red") : '')+(view.wrong?.[i] ? tr(", incorrect") : '')+(i === partner ? tr(", selected by your partner") : ''));
   }
 }
 function countIn(remaining) {
   const count = $('countIn');
   const seconds = Math.ceil(remaining / 1000);
-  const label = seconds > 3 ? '' : seconds > 0 ? String(seconds) : 'Go!';
-  const message = seconds > 3 ? 'Get ready' : seconds > 0 ? 'Starting in '+seconds+'…' : 'Opening the board…';
+  const label = seconds > 3 ? '' : seconds > 0 ? String(seconds) : tr("Go!");
+  const message = seconds > 3 ? tr("Get ready") : seconds > 0 ? tr("Starting in {0}…", seconds) : tr("Opening the board…");
   if ($('wait').textContent !== message) $('wait').textContent = message;
   if (count.textContent === label) return;
   count.textContent = label;
@@ -350,8 +358,8 @@ function tick() {
   if (state.pause) {
     const countdown = state.pause.resumeAt;
     const seconds = Math.max(0, Math.ceil((countdown-t)/1000));
-    const message = !online ? 'Reconnecting…' : countdown ? (seconds ? 'Resuming in '+seconds+'…' : 'Resuming…') : '';
-    if (!$('continueWait').hidden) $('continueWait').textContent = message || 'Waiting for your opponent to resume…';
+    const message = !online ? tr("Reconnecting…") : countdown ? (seconds ? tr("Resuming in {0}…", seconds) : tr("Resuming…")) : '';
+    if (!$('continueWait').hidden) $('continueWait').textContent = message || tr("Waiting for your opponent to resume…");
     if ($('resumeStatus').textContent !== message) $('resumeStatus').textContent = message;
     $('confirmLeave').disabled = $('leaveGame').disabled = !state.solo && !online;
     $('resumeGame').disabled = !online || state.pause.ready.includes(state.seat);
@@ -365,7 +373,7 @@ function tick() {
   $('clock').textContent = Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
   const remaining = Math.ceil((state.until-(frozen || t))/1000);
   const coolingDown = remaining > 0 && state.winner === null;
-  $('mistakeLabel').textContent = coolingDown ? 'Cooldown' : 'Mistakes';
+  $('mistakeLabel').textContent = coolingDown ? tr("Cooldown") : tr("Mistakes");
   $('errors').textContent = coolingDown ? formatTime(remaining) : state.solo ? state.mistakes : state.mistakes+' / 3';
   if (state.shared) {
     const time = frozen || t;
@@ -401,13 +409,20 @@ function formatTime(seconds) {
 function showResult(s, total) {
   if (resultShown || !s.stats) return;
   resultShown = true;
-  $('resultLevel').textContent = s.level+(params.has('practice') ? ' · Personal board' : ' · Final result');
-  $('outcome').textContent = s.winner === -1 ? 'It’s a draw!' : s.solo ? 'Puzzle solved!' : s.winner === s.seat ? 'You won!' : 'Your opponent won.';
-  const explanation = s.reason === 'left' ? 'Your opponent left the game. ' : s.reason === 'surrender' ? (s.winner === s.seat ? 'Your opponent surrendered. ' : 'You surrendered. ') : '';
-  $('resultTime').textContent = explanation+'Match time · '+formatTime(Math.floor((s.end-s.start)/1000));
+  resultLabels(s,total);
+  const won = s.coop ? s.reason === 'solved' : s.solo || s.winner === s.seat;
+  $('result').classList.toggle('victory', won);
+  $('result').showModal();
+  finishExtras(s,won);
+}
+function resultLabels(s,total) {
+  $('resultLevel').textContent = tr(s.level)+(params.has('practice') ? tr(" · Personal board") : tr(" · Final result"));
+  $('outcome').textContent = s.winner === -1 ? tr("It’s a draw!") : s.solo ? tr("Puzzle solved!") : s.winner === s.seat ? tr("You won!") : tr("Your opponent won.");
+  const explanation = s.reason === 'left' ? tr("Your opponent left the game. ") : s.reason === 'surrender' ? (s.winner === s.seat ? tr("Your opponent surrendered. ") : tr("You surrendered. ")) : '';
+  $('resultTime').textContent = explanation+tr("Match time · ")+formatTime(Math.floor((s.end-s.start)/1000));
   $('stats').replaceChildren();
   $('opponentColumn').hidden = s.solo;
-  for (const [name,key] of [['Correct tiles','filled'],['Mistakes','mistakes'],['Cooldowns','penalties']]) {
+  for (const [name,key] of [[tr("Correct tiles"),'filled'],[tr("Mistakes"),'mistakes'],[tr("Cooldowns"),'penalties']]) {
     if ((s.solo || s.shared) && key === 'penalties') continue;
     const row = document.createElement('tr');
     const heading = document.createElement('th');
@@ -421,17 +436,22 @@ function showResult(s, total) {
   }
   $('stats').closest('table').hidden = !!s.coop;
   if (s.coop) {
-    $('outcome').textContent = s.reason === 'solved' ? 'Puzzle solved together!' : 'Co-op session ended';
-    $('resultTime').textContent = s.reason === 'solved' ? 'You filled all '+total+' open tiles together.' : 'A player left the room.';
+    $('outcome').textContent = s.reason === 'solved' ? tr("Puzzle solved together!") : tr("Co-op session ended");
+    $('resultTime').textContent = s.reason === 'solved' ? tr("You filled all {0} open tiles together.", total) : tr("A player left the room.");
   }
-  const won = s.coop ? s.reason === 'solved' : s.solo || s.winner === s.seat;
-  $('result').classList.toggle('victory', won);
-  $('result').showModal();
-  finishExtras(s,won);
+  resultDetails(s);
 }
+window.addEventListener('duel-language',()=>{
+  if (!state) return;
+  $('mode').textContent = tr(pencil ? 'On' : 'Off');
+  if (state.board) paintBoard();
+  if (resultShown && state.stats) resultLabels(state,state.clues.filter(n=>!n).length);
+  // Request a fresh view without replaying a move or changing either player's clock.
+  if (online) send({type:'sync'});
+});
 function seatStatus(id, joined, ready) {
   const label = $(id);
-  label.textContent = ready ? '✓ Ready' : joined ? 'Joined' : 'Waiting to join';
+  label.textContent = ready ? tr("✓ Ready") : joined ? tr("Joined") : tr("Waiting to join");
   label.parentElement.dataset.state = ready ? 'ready' : joined ? 'joined' : 'waiting';
 }
 function render(s) {
@@ -447,7 +467,7 @@ function render(s) {
     }
   }
   if (!s.pause || s.pause.at !== continuedPauseAt) continuedPauseAt = undefined;
-  if((s.pause||s.winner!==null)&&$('sheet').open && $('sheetTitle').textContent==='Game options')$('sheet').close();
+  if((s.pause||s.winner!==null)&&$('sheet').open && $('sheetTitle').textContent===tr("Game options"))$('sheet').close();
   $('continueWait').hidden = continuedPauseAt === undefined || s.solo;
   if (s.winner !== null || s.tournament?.out) forgetCurrentRoom();
   else if (s.solo && soloRequested && !s.daily && !params.has('practice') && s.start && s.board &&
@@ -469,7 +489,7 @@ function render(s) {
     const noticeEnd = s.shared.deadline - s.shared.turnMs + 2000;
     if ((opponentMiss || s.mistakes > previous.mistakes) && s.serverTime < noticeEnd) {
       lastRushClock = null;
-      rushNotice = opponentMiss ? null : { reason: '✕ You missed', turn: s.shared.turn, until: noticeEnd };
+      rushNotice = opponentMiss ? null : { reason: tr("✕ You missed"), turn: s.shared.turn, until: noticeEnd };
       if (opponentMiss && !document.hidden) boardAudio.play('opponentMiss');
     }
   } else {
@@ -498,16 +518,16 @@ function render(s) {
     selected = -1; resultShown = false; status('');
     if (pencil) togglePencil();
   }
-  $('modeTitle').textContent = s.solo ? 'Solo' : '1 vs 1';
-  $('boardTitle').textContent = params.has('practice') ? 'Personal board' : s.daily ? 'Daily challenge' : params.has('offline') ? 'Offline solo' : s.solo ? 'Solo Sudoku' : 'Match board';
+  $('modeTitle').textContent = s.solo ? tr("Solo") : tr("1 vs 1");
+  $('boardTitle').textContent = params.has('practice') ? tr("Personal board") : s.daily ? tr("Daily challenge") : params.has('offline') ? tr("Offline solo") : s.solo ? tr("Solo Sudoku") : tr("Match board");
   $('opponentScore').hidden = s.solo || !!s.coop;
   if (s.coop) {
-    $('modeTitle').textContent = $('lobbyTitle').textContent = $('boardTitle').textContent = 'Co-op Sudoku';
-    $('myLabel').textContent = 'Shared progress';
+    $('modeTitle').textContent = $('lobbyTitle').textContent = $('boardTitle').textContent = tr("Co-op Sudoku");
+    $('myLabel').textContent = tr("Shared progress");
     $('clock').hidden = $('undo').hidden = true;
     $('pauseClock').parentElement.hidden = true;
-    $('pauseMineLabel').textContent = 'Shared progress';
-    $('pausePartnerLabel').textContent = 'Friend';
+    $('pauseMineLabel').textContent = tr("Shared progress");
+    $('pausePartnerLabel').textContent = tr("Friend");
     $('mistakeLabel').parentElement.hidden = true;
   }
 
@@ -531,64 +551,64 @@ function render(s) {
   $('friendInvite').hidden = !!s.start || s.solo;
   $('practiceBoard').hidden = !s.tournament || !s.practiceRound;
   $('lobbyRules').disabled = false;
-  $('lobbyLevel').textContent = s.level+' puzzle';
-  $('raceLevel').textContent = s.level;
+  $('lobbyLevel').textContent = tr("{0} puzzle", tr(s.level));
+  $('raceLevel').textContent = tr(s.level);
   $('rushScoreboard').hidden = !s.shared;
   if (s.shared) {
-    $('blueLabel').textContent = s.seat === 0 ? 'Blue · You' : 'Blue · Rival';
-    $('redLabel').textContent = s.seat === 1 ? 'Red · You' : 'Red · Rival';
+    $('blueLabel').textContent = s.seat === 0 ? tr("Blue · You") : tr("Blue · Rival");
+    $('redLabel').textContent = s.seat === 1 ? tr("Red · You") : tr("Red · Rival");
     $('blueCount').textContent = s.seat === 0 ? s.filled : s.otherFilled;
     $('redCount').textContent = s.seat === 1 ? s.filled : s.otherFilled;
-    $('modeTitle').textContent = $('lobbyTitle').textContent = 'Tile Rush';
-    $('myLabel').textContent = s.seat === 0 ? 'You · Blue' : 'You · Red';
-    $('opponentLabel').textContent = s.seat === 0 ? 'Rival · Red' : 'Rival · Blue';
+    $('modeTitle').textContent = $('lobbyTitle').textContent = tr("Tile Rush");
+    $('myLabel').textContent = s.seat === 0 ? tr("You · Blue") : tr("You · Red");
+    $('opponentLabel').textContent = s.seat === 0 ? tr("Rival · Red") : tr("Rival · Blue");
     $('undo').hidden = $('pencil').hidden = true;
   }
   gameExtras(s);
   const t = s.tournament;
   if (t) {
-    $('modeTitle').textContent = 'Tournament';
-    $('boardTitle').textContent = 'Round '+s.round+' · '+(t.spots === 1 ? 'Final' : 'Top '+t.spots+' advance');
+    $('modeTitle').textContent = tr("Tournament");
+    $('boardTitle').textContent = tr("Round ")+s.round+' · '+(t.spots === 1 ? tr("Final") : tr("Top {0} advance", t.spots));
     $('pauseGame').hidden = true;
-    $('opponentLabel').textContent = 'Leader';
-    $('surrenderHelp').textContent = 'You will be eliminated from this tournament.';
+    $('opponentLabel').textContent = tr("Leader");
+    $('surrenderHelp').textContent = tr("You will be eliminated from this tournament.");
     if (t.results && (t.votes || s.winner !== null)) {
       screen('lobby');
       document.querySelector('.seats').hidden = true;
       for (const id of ['codePanel','invite']) $(id).hidden = true;
-      $('lobbyTitle').textContent = s.winner === null ? 'Round '+s.round+' results' :
-        s.winner === s.seat ? 'You won the tournament!' : t.players[s.winner].name+' wins!';
+      $('lobbyTitle').textContent = s.winner === null ? tr("Round {0} results", s.round) :
+        s.winner === s.seat ? tr("You won the tournament!") : tr("{0} wins!", guestName(t.players[s.winner].name));
       $('standings').hidden = false;
       $('standings').classList.add('results-list');
       $('standings').replaceChildren(...t.results.map((row,index) => {
         const item = document.createElement('li');
         const title = document.createElement('strong');
-        title.textContent = '#'+(index+1)+'  '+t.players[row.seat].name+(s.seat === row.seat ? ' (you)' : '');
+        title.textContent = '#'+(index+1)+'  '+guestName(t.players[row.seat].name)+(s.seat === row.seat ? tr(" (you)") : '');
         const details = document.createElement('small');
-        const time = row.elapsed == null ? 'Unfinished' : formatTime(Math.floor(row.elapsed/1000))+'.'+String(row.elapsed%1000).padStart(3,'0');
-        details.textContent = 'Round '+row.round+' · '+time+' · '+row.filled+'/'+row.total+' tiles · Mistakes '+row.mistakes;
+        const time = row.elapsed == null ? tr("Unfinished") : formatTime(Math.floor(row.elapsed/1000))+'.'+String(row.elapsed%1000).padStart(3,'0');
+        details.textContent = tr("Round ")+row.round+' · '+time+' · '+row.filled+'/'+row.total+tr(" tiles · Mistakes ")+row.mistakes;
         const standing = document.createElement('span');
-        standing.textContent = t.votes?.includes(row.seat) ? 'Qualified · Ready' : row.status;
+        standing.textContent = t.votes?.includes(row.seat) ? tr("Qualified · Ready") : tr(row.status);
         item.append(title,standing,details);
         return item;
       }));
-      $('wait').textContent = t.votes ? t.votes.length+' / '+t.qualified.length+' qualifiers ready for round '+(s.round+1) : 'Final standings';
+      $('wait').textContent = t.votes ? t.votes.length+' / '+t.qualified.length+tr(" qualifiers ready for round ")+(s.round+1) : tr("Final standings");
       $('ready').hidden = !t.votes || !t.qualified.includes(s.seat);
       $('ready').disabled = !online || !!t.votes?.includes(s.seat);
-      $('readyLabel').textContent = t.votes?.includes(s.seat) ? 'Ready ✓' : 'Ready for next round';
+      $('readyLabel').textContent = t.votes?.includes(s.seat) ? tr("Ready ✓") : tr("Ready for next round");
       return;
     }
     $('standings').classList.remove('results-list');
     if (!s.board || t.out || t.qualified.includes(s.seat) || s.winner !== null) {
       screen('lobby');
-      $('lobbyTitle').textContent = s.winner !== null ? (s.winner === s.seat ? 'You won the tournament!' : t.players[s.winner].name+' wins!') :
-        !s.start ? 'Tournament lobby' : t.out ? 'Spectating' : t.qualified.includes(s.seat) ? 'You qualified!' : 'Round '+s.round;
+      $('lobbyTitle').textContent = s.winner !== null ? (s.winner === s.seat ? tr("You won the tournament!") : tr("{0} wins!", guestName(t.players[s.winner].name))) :
+        !s.start ? tr("Tournament lobby") : t.out ? tr("Spectating") : t.qualified.includes(s.seat) ? tr("You qualified!") : tr("Round ")+s.round;
       document.querySelector('.seats').hidden = true;
       $('standings').hidden = false;
       const sorted = [...t.players].sort((a,b) => Number(a.out)-Number(b.out) || b.filled-a.filled);
       $('standings').replaceChildren(...sorted.map(p => {
         const li = document.createElement('li');
-        li.textContent = p.name+(p.seat === s.seat ? ' (you)' : '')+' · '+(s.winner === p.seat ? 'Champion' : p.out ? 'Eliminated' : t.qualified.includes(p.seat) ? 'Qualified' : s.start ? p.filled+' filled' : 'Joined');
+        li.textContent = guestName(p.name)+(p.seat === s.seat ? tr(" (you)") : '')+' · '+(s.winner === p.seat ? tr("Champion") : p.out ? tr("Eliminated") : t.qualified.includes(p.seat) ? tr("Qualified") : s.start ? tr("{0} filled", p.filled) : tr("Joined"));
         if (p.code && p.seat !== s.seat) {
           const profileLink=document.createElement('button');
           profileLink.className='roster-profile';
@@ -598,13 +618,13 @@ function render(s) {
         }
         return li;
       }));
-      $('wait').textContent = !s.start ? t.players.length+' / 16 players joined' : s.winner !== null ? 'Tournament complete' : 'Round '+s.round+' · '+s.level;
+      $('wait').textContent = !s.start ? tr("{0} / 16 players joined", t.players.length) : s.winner !== null ? tr("Tournament complete") : tr("Round ")+s.round+' · '+tr(s.level);
       $('roomCode').textContent = room.slice(0,4)+'–'+room.slice(4);
       $('codePanel').hidden = $('invite').hidden = !!s.start;
       $('invite').disabled = false;
       $('ready').hidden = !!s.start || s.seat !== 0;
       $('ready').disabled = !online || t.players.length < 2;
-      $('readyLabel').textContent = 'Start tournament';
+      $('readyLabel').textContent = tr("Start tournament");
       tick();
       return;
     }
@@ -613,10 +633,10 @@ function render(s) {
     screen('lobby');
     $('versus').textContent = s.coop ? '+' : 'VS';
     const self = s.lobbyPlayers?.[s.seat], rival = s.lobbyPlayers?.[1-s.seat];
-    $('myName').textContent = self?.code ? self.name+' (you)' : 'You';
+    $('myName').textContent = self?.code ? self.name+tr(" (you)") : tr("You");
     const initial = player => Array.from(player.name)[0].toUpperCase();
     $('mySeat').parentElement.querySelector('.avatar').textContent = self?.code ? initial(self) : 'P'+(s.seat+1);
-    $('opponentName').textContent = rival?.name || (s.joined ? 'Guest' : 'Open seat');
+    $('opponentName').textContent = rival?.code ? rival.name : (s.joined ? tr("Guest") : tr("Open seat"));
     const card = $('opponentCard');
     card.querySelector('.avatar').textContent = rival?.code ? initial(rival) : s.joined ? 'P'+(2-s.seat) : '…';
     for(const [seat,player] of [[$('mySeat'),self],[$('otherSeat'),rival]]) {
@@ -624,19 +644,19 @@ function render(s) {
       icon.dataset.frame=player?.look?.frame || '';
       if(player?.look) {
         drawFace(icon,player.look.avatar);
-        seat.previousElementSibling.append(make('small',player.look.title));
+        seat.previousElementSibling.append(make('small',tr(player.look.title)));
       }
     }
     card.disabled = starting || !rival?.code;
     card.onclick = rival?.code ? () => showLobbyProfile(rival) : null;
-    card.title = rival?.code ? 'View '+rival.name+'’s profile' : '';
-    if (!s.shared && !s.coop) $('lobbyTitle').textContent = '1v1 Duel';
+    card.title = rival?.code ? tr("View {0}’s profile", rival.name) : '';
+    if (!s.shared && !s.coop) $('lobbyTitle').textContent = tr("1v1 Duel");
     seatStatus('mySeat',true,s.ready);
     seatStatus('otherSeat',s.joined,s.otherReady);
-    $('wait').textContent = !s.joined ? 'Waiting for your opponent…' : s.ready ? 'Waiting for your opponent to get ready…' : 'Opponent joined. Ready when you are.';
-    if (s.coop) $('wait').textContent = !s.joined ? 'Waiting for your friend…' : s.ready ? 'Waiting for your friend to get ready…' : 'Your friend joined. Ready when you are.';
+    $('wait').textContent = !s.joined ? tr("Waiting for your opponent…") : s.ready ? tr("Waiting for your opponent to get ready…") : tr("Opponent joined. Ready when you are.");
+    if (s.coop) $('wait').textContent = !s.joined ? tr("Waiting for your friend…") : s.ready ? tr("Waiting for your friend to get ready…") : tr("Your friend joined. Ready when you are.");
     $('ready').disabled = s.ready || !s.joined;
-    $('readyLabel').textContent = s.ready ? 'Ready ✓' : s.coop ? 'Ready to solve' : 'Ready to race';
+    $('readyLabel').textContent = s.ready ? tr("Ready ✓") : s.coop ? tr("Ready to solve") : tr("Ready to race");
     $('invite').disabled = false;
     if (roomCodePattern.test(room)) {
       $('roomCode').textContent = room.slice(0,4)+'–'+room.slice(4);
@@ -668,9 +688,9 @@ function render(s) {
       $('pauseThem').textContent = $('theirs').textContent;
       $('pauseOpponent').hidden = s.solo;
       if (s.coop) $('pauseThem').hidden = true;
-      $('myVote').textContent = s.pause.ready.includes(s.seat) ? 'Ready' : 'Paused';
-      $('theirVote').textContent = s.pause.ready.includes(1-s.seat) ? 'Ready' : 'Paused';
-      $('resumeGame').textContent = s.solo ? 'Resume' : s.pause.ready.includes(s.seat) ? 'Ready ✓' : 'Ready to resume';
+      $('myVote').textContent = s.pause.ready.includes(s.seat) ? tr("Ready") : tr("Paused");
+      $('theirVote').textContent = s.pause.ready.includes(1-s.seat) ? tr("Ready") : tr("Paused");
+      $('resumeGame').textContent = s.solo ? tr("Resume") : s.pause.ready.includes(s.seat) ? tr("Ready ✓") : tr("Ready to resume");
       if (continuedPauseAt !== s.pause.at && !$('pausePanel').open) $('pausePanel').showModal();
     } else if ($('pausePanel').open) $('pausePanel').close();
     $('surrender').hidden = s.solo || !!s.coop || s.winner !== null;
@@ -696,8 +716,8 @@ function render(s) {
       if ($('leavePanel').open) $('leavePanel').close();
       $('rematch').hidden = s.reason === 'left';
       $('rematch').disabled = !s.solo && s.rematch;
-      $('rematch').textContent = s.solo ? 'Play again' : s.coop ? 'Solve another' : 'Rematch';
-      $('rematchStatus').textContent = s.coop ? (s.rematch ? 'Waiting for your friend…' : s.otherRematch ? 'Your friend wants to solve another puzzle.' : '') : s.rematch ? 'Waiting for your opponent to accept…' : s.otherRematch ? 'Your opponent wants a rematch.' : '';
+      $('rematch').textContent = s.daily ? tr('Play regular solo') : s.solo ? tr("Play again") : s.coop ? tr("Solve another") : tr("Rematch");
+      $('rematchStatus').textContent = s.coop ? (s.rematch ? tr("Waiting for your friend…") : s.otherRematch ? tr("Your friend wants to solve another puzzle.") : '') : s.rematch ? tr("Waiting for your opponent to accept…") : s.otherRematch ? tr("Your opponent wants a rematch.") : '';
       if (waveDuration) {
         finishTimer = setTimeout(() => {
           finishTimer = 0;
@@ -741,11 +761,11 @@ function connect() {
       if (['Room not found','Player not found','Board unavailable'].includes(event.reason)) forgetCurrentRoom();
       screen('home');
       history.replaceState(null,'',location.pathname);
-      status(event.reason+'. Check the code or create a new room.');
+      status(tr('{0}. Check the code or create a new room.',tr(event.reason)));
       window.scrollTo(0,0);
       return;
     }
-    status('Connection lost. Reconnecting…');
+    status(tr("Connection lost. Reconnecting…"));
     clearTimeout(retry); retry=setTimeout(connect,2000);
   };
 }
@@ -758,39 +778,42 @@ function createRoom(solo = false, tournament = '', shared = false, coop = false,
 function setupChoice(group) {
   return document.querySelector('#challenge input[name="'+group+'"]:checked').value;
 }
-const cooldownRule = 'Every three mistakes trigger a cooldown. The first lasts 10 seconds, and later cooldowns last longer.';
-const modeRules = {
-  coop: ['Co-op Sudoku',
-    'Both players work on one board. Play whenever you spot a number.',
-    'An amber outline marks your friend’s tile. Their new digits flash amber.',
-    'You can both add and erase pencil notes. Correct digits clear the notes on that tile for both players. Wrong guesses stay private.',
-    'Fill the board together to finish the puzzle.'],
-  solo: ['Solo Sudoku',
-    'Fill each row, column, and 3×3 box with the digits 1–9, using each digit once.',
-    'Use Pencil for possible digits. Incorrect entries appear in red and count as mistakes.',
-    'Complete the puzzle at your own pace.'],
-  duel: ['1v1 Duel',
-    'Both players press Ready, then race on separate copies of the same puzzle.',
-    cooldownRule,
-    'The first player to complete their board wins. Surrendering gives your opponent the win.'],
-  rush: ['Tile Rush',
-    'Share one board. The host claims blue tiles and the guest claims red tiles.',
-    'Both players have 20 seconds to open. If neither plays, Blue takes the first turn. Each correct digit claims a tile and resets your clock to 20 seconds.',
-    'A wrong digit or an expired clock immediately gives your opponent a fresh 20 seconds. The board frame shows whose turn it is.',
-    'When the board is full, the player with the most tiles wins. Equal scores are a draw.'],
-  single: ['Tournament · Single race',
-    'The host starts once 2–16 players have joined. Everyone gets the same puzzle at the chosen difficulty.',
-    cooldownRule,
-    'The first correct finish wins and ends the race for everyone.'],
-  elimination: ['Tournament · Elimination',
-    'The host starts with 2–16 players. Everyone gets the same puzzle each round.',
-    'The fastest finishers advance. Depending on the starting field, the next cutoff is 8, 4, or 2 players. In the final, the first finisher wins.',
-    cooldownRule,
-    'After each round, check the standings. All qualifiers must press Ready for the next countdown. Eliminated players can watch. Difficulty rises each round up to Extreme.']
-};
+function getRules(mode) {
+  const cooldownRule = tr("Every three mistakes trigger a cooldown. The first lasts 10 seconds, and later cooldowns last longer.");
+  const modeRules = {
+    coop: [tr("Co-op Sudoku"),
+      tr("Both players work on one board. Play whenever you spot a number."),
+      tr("An amber outline marks your friend’s tile. Their new digits flash amber."),
+      tr("You can both add and erase pencil notes. Correct digits clear the notes on that tile for both players. Wrong guesses stay private."),
+      tr("Fill the board together to finish the puzzle.")],
+    solo: [tr("Solo Sudoku"),
+      tr("Fill each row, column, and 3×3 box with the digits 1–9, using each digit once."),
+      tr("Use Pencil for possible digits. Incorrect entries appear in red and count as mistakes."),
+      tr("Complete the puzzle at your own pace.")],
+    duel: [tr("1v1 Duel"),
+      tr("Both players press Ready, then race on separate copies of the same puzzle."),
+      cooldownRule,
+      tr("The first player to complete their board wins. Surrendering gives your opponent the win.")],
+    rush: [tr("Tile Rush"),
+      tr("Share one board. The host claims blue tiles and the guest claims red tiles."),
+      tr("Both players have 20 seconds to open. If neither plays, Blue takes the first turn. Each correct digit claims a tile and resets your clock to 20 seconds."),
+      tr("A wrong digit or an expired clock immediately gives your opponent a fresh 20 seconds. The board frame shows whose turn it is."),
+      tr("When the board is full, the player with the most tiles wins. Equal scores are a draw.")],
+    single: [tr("Tournament · Single race"),
+      tr("The host starts once 2–16 players have joined. Everyone gets the same puzzle at the chosen difficulty."),
+      cooldownRule,
+      tr("The first correct finish wins and ends the race for everyone.")],
+    elimination: [tr("Tournament · Elimination"),
+      tr("The host starts with 2–16 players. Everyone gets the same puzzle each round."),
+      tr("The fastest finishers advance. Depending on the starting field, the next cutoff is 8, 4, or 2 players. In the final, the first finisher wins."),
+      cooldownRule,
+      tr("After each round, check the standings. All qualifiers must press Ready for the next countdown. Eliminated players can watch. Difficulty rises each round up to Extreme.")]
+  };
+  return modeRules[mode];
+}
 function showRules(mode) {
-  const [title, ...rules] = modeRules[mode];
-  $('rulesTitle').textContent = title+' rules';
+  const [title, ...rules] = getRules(mode);
+  $('rulesTitle').textContent = tr("{0} rules", title);
   $('rulesList').replaceChildren(...rules.map(text => {
     const item = document.createElement('li');
     item.textContent = text;
@@ -812,14 +835,14 @@ function challengeTab(tournament, shared = false, coop = false) {
   $('duelTab').setAttribute('aria-pressed', !tournament && !shared && !coop);
   $('tournamentTab').setAttribute('aria-pressed', tournament);
   $('tournamentOptions').hidden = !tournament;
-  $('makeRoom').textContent = tournament ? 'Create tournament' : shared ? 'Create Tile Rush room' : coop ? 'Create co-op room' : 'Create duel';
+  $('makeRoom').textContent = tournament ? tr("Create tournament") : shared ? tr("Create Tile Rush room") : coop ? tr("Create co-op room") : tr("Create duel");
 }
 function openSetup(solo) {
   screen('challenge');
   challengeTab(false);
   $('challengeTabs').hidden = solo;
-  $('setupTitle').textContent = solo ? 'Solo Sudoku' : 'Challenge a friend';
-  if (solo) $('makeRoom').textContent = 'Start puzzle';
+  $('setupTitle').textContent = solo ? tr("Solo Sudoku") : tr("Challenge a friend");
+  if (solo) $('makeRoom').textContent = tr("Start puzzle");
   $('setupTitle').focus({preventScroll:true});
 }
 $('create').onclick = () => openSetup(false);
@@ -841,18 +864,18 @@ $('joinRoom').onsubmit = event => {
   const field = $('codeInput');
   const code = field.value.toUpperCase().replace(/[\s–-]/g,'');
   if (!roomCodePattern.test(code)) {
-    field.setCustomValidity('Enter the eight letters and numbers shown in the lobby.');
+    field.setCustomValidity(tr("Enter the eight letters and numbers shown in the lobby."));
     field.reportValidity(); return;
   }
   location.search = '?room='+code;
 };
 $('copyCode').onclick = async () => {
-  try { await navigator.clipboard.writeText(room); $('copied').textContent = 'Room code copied.'; }
-  catch { $('copied').textContent = 'Share the room code shown above.'; }
+  try { await navigator.clipboard.writeText(room); $('copied').textContent = tr("Room code copied."); }
+  catch { $('copied').textContent = tr("Share the room code shown above."); }
 };
 $('invite').onclick = async () => {
-  try { await navigator.clipboard.writeText(location.href); $('copied').textContent='Invite copied.'; }
-  catch { $('copied').textContent='Share this address: '+location.href; }
+  try { await navigator.clipboard.writeText(location.href); $('copied').textContent=tr("Invite copied."); }
+  catch { $('copied').textContent=tr("Share this address: {0}", location.href); }
 };
 $('undo').onclick = () => edit('undo');
 $('erase').onclick = () => edit('erase');
@@ -863,7 +886,7 @@ $('resumeGame').onclick = () => {
   if (state?.pause) send({type:'resume',pauseAt:state.pause.at});
 };
 $('leaveGame').onclick = () => {
-  $('leaveHelp').textContent = state.solo ? 'Your puzzle is saved. Continue it from the home screen.' : state.coop ? 'Leaving will end this shared puzzle for both players.' : 'Your opponent will win and you’ll return to the home screen.';
+  $('leaveHelp').textContent = state.solo ? tr("Your puzzle is saved. Continue it from the home screen.") : state.coop ? tr("Leaving will end this shared puzzle for both players.") : tr("Your opponent will win and you’ll return to the home screen.");
   $('leavePanel').showModal();
 };
 $('stay').onclick = () => $('leavePanel').close();
@@ -916,9 +939,9 @@ document.addEventListener('keydown', e => {
 if (room) {
   screen(soloRequested ? 'soloLoading' : 'lobby');
   $('ready').disabled=true; $('invite').disabled=true;
-  $('wait').textContent='Connecting to the match…';
+  $('wait').textContent=tr("Connecting to the match…");
   if (location.hostname.endsWith('.github.io') && !window.SUDOKU_SERVER)
-    status('Multiplayer setup is incomplete. Set the Worker URL in docs/config.js.');
+    status(tr("Multiplayer setup is incomplete. Set the Worker URL in docs/config.js."));
   else window.addEventListener("DOMContentLoaded",connect,{once:true});
 }
 if (!room && ['duel','shared','tournament','coop'].includes(params.get('setup'))) {
