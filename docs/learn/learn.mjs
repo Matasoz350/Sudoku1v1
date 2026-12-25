@@ -1,4 +1,4 @@
-import {analyze,recognition,topics,levels,colors,cells,digits,columns,pos,sees,row,col} from './course.mjs';
+import {practiceMoves,units,analyze,recognition,topics,levels,colors,cells,digits,columns,pos,sees,row,col} from './course.mjs';
 
 const $=id=>document.getElementById(id);
 function make(tag,cls='',text=''){
@@ -63,7 +63,7 @@ const profile=localStorage.getItem('sudoku-profile-code');
 const slot='duel-lessons-v1:'+(profile||'guest');
 const saved=Array(160).fill(0);
 let bank,topic=0,level=0,id=0,exercise,info,phase,hint,wrong,showAll,result,branch,step;
-let hunt,found;
+let hunt,found,moves,selection,pencil;
 let active=false,manual=false,needsSync=false,syncing=false;
 function merge(values){
   if(!Array.isArray(values))return;
@@ -212,48 +212,78 @@ function backToMap(){
 window.addEventListener('popstate',()=>{if(active)backToMap();});
 function start(index){
   id=index; exercise=bank[topic][id%40];info=analyze(topic,exercise);
-  showAll=false;branch=0;step=1;
+  const n=level%10+1;
+  showAll=n===9&&topic>2;branch=0;step=1;selection=-1;
+  pencil=cells.map(()=>new Set());
+  // Singles start with a smaller search area before full-board practice.
+  moves=(n>=9||topic<3&&n>=7)?practiceMoves(topic,exercise):null;
   found=new Set();
-  hunt=(id%4===2||level%10>=3&&id%4===3||level%10>=6&&id%4===1)
+  hunt=n>=4&&n<=7&&id%4>=7-n
     ?recognition(topic,exercise,info.c):null;
   $('method').textContent=topics[topic][2];$('rule').open=false;
   reset();
   window.scrollTo(0,0);
 }
 function reset(){
-  phase='ask';hint=0;wrong=null;result=null;render();
+  phase='ask';hint=0;wrong=null;result=null;selection=-1;render();
 }
 function speak(title,text){
   $('panel').dataset.state=phase;
   $('mood').textContent=title;$('speech').textContent=text;
 }
-// For a chain elimination, temporarily assume the first end lacks the
-// common digit. Never save a hypothetical placement as a real move.
+// A guided chain is a hypothesis, never an actual board entry.
 function paths(){
+  if(level%10<3||level%10>=7)return [];
   if(topic===15)return exercise.f;
   if(topic===14)return [exercise.p.map((i,j)=>[i,exercise.d[j+1]])];
   return [];
 }
 const tracing=()=>branch<paths().length;
+const finalRound=()=>level%10===9;
 function challenge(){
   const {d,x,a}=exercise;
+  if(moves){
+    const {i,v}=moves[0];
+    const ask=selection<0||+exercise.g[selection]?'Select an empty cell.':
+      finalRound()&&showAll?'Toggle notes at '+pos(selection)+'.':'Place a digit at '+pos(selection)+'.';
+    return {free:true,i,v,ask};
+  }
   if(hunt)return {tap:true,i:hunt.targets.find(i=>!found.has(i)),ask:'Tap the pattern · '+found.size+' of '+hunt.targets.length+' cells'};
   if(tracing()){
     const path=paths()[branch], [i,v]=path[step],[last,prev]=path[step-1];
     return {i,v,ask:'Which number follows at '+pos(i)+'?',intro:(topic===14?'Test the case where '+pos(path[0][0])+' is not '+d[0]+' so it must be '+path[0][1]+'. ':'Suppose '+pos(path[0][0])+' is '+path[0][1]+'. ')+pos(i)+' sees '+pos(last)+', so it cannot use '+prev+'.',
       help:'The notes at '+pos(i)+' are '+info.c[i].join(' and ')+'. Remove '+prev+'.',reason:pos(last)+' = '+prev+' leaves only '+v+' at '+pos(i)+' on this path.'};
   }
-  if(topic===2)return {tap:true,i:x,v:d[0],ask:'Tap the only spot for '+d[0]+' in the blue area.'};
-  // Later challenges alternate spotting a target with choosing a digit.
-  if(!info.place && topic!==13 && (id%4===1||id%4===3)){
-    const v=a[0];
-    return {tap:true,i:x,v,ask:'Tap any cell where this pattern removes '+v+'.'};
+  const v=a[0];
+  if(level%10<3){
+    const ask=topic===15?'Tap the cell where both paths force '+v+'.':
+      topic===1?'Tap the cell where only '+v+' fits.':
+      info.place?'Tap the spot for '+v+' in the blue area.':'Tap a cell where you can remove '+v+'.';
+    return {tap:true,i:x,v,ask};
   }
-  return {i:x,v:a[0],ask:info.place?'Place a digit at '+pos(x)+'.':'Which note can you remove at '+pos(x)+'?'};
+  if(level%10===7){
+    const action=info.place?'Enter a digit':'Remove a note';
+    const ask=selection<0||+exercise.g[selection]?'Select an empty cell.':action+' at '+pos(selection)+'.';
+    return {free:true,i:x,v,ask};
+  }
+  return {i:x,v,ask:info.place?'Place a digit at '+pos(x)+'.':'Which note can you remove at '+pos(x)+'?'};
+}
+function chooseCell(i){
+  if(phase!=='ask')return;
+  if(challenge().tap&&!+exercise.g[i])return respond(i);
+  selection=i;
+  render();
+  $('board').children[i].focus?.({preventScroll:true});
 }
 function respond(value){
   if(!active||phase!=='ask')return;
-  const q=challenge(),i=q.tap?value:q.i,v=q.tap?q.v:value;
+  const q=challenge(),i=q.free?selection:q.tap?value:q.i,v=q.tap?q.v:value;
+  if(i<0||+exercise.g[i])return;
+  if(finalRound()&&showAll){
+    const notes=pencil[i];
+    if(notes.has(v))notes.delete(v);else notes.add(v);
+    sound('correct');render();return;
+  }
   if(hunt){
     const matches=hunt.targets.includes(i);
     sound(matches?'correct':'incorrect');
@@ -268,7 +298,7 @@ function respond(value){
     }
     render();return;
   }
-  const valid=tracing()?v===q.v:info.answers.some(([j,ds])=>j===i&&ds.includes(v));
+  const valid=moves?moves.some(m=>m.i===i&&m.v===v):tracing()?v===q.v:info.answers.some(([j,ds])=>j===i&&ds.includes(v));
   sound(valid?'correct':'incorrect');
   if(!valid){phase='wrong';wrong=[i,v];render();return;}
   result=[i,v];phase='solved';
@@ -317,80 +347,101 @@ function explainMiss(q){
 function render(){
   const q=challenge(),{d,g}=exercise;
   const solved=phase==='solved',reveal=phase==='reveal',finished=solved||reveal;
-  const assisted=finished||hint>0||phase==='wrong';
-  const base=level%10,first=id%4===0;
-  const guided=assisted||base<3||first&&base<7||topic===15;
-  // For open target searches keep the witnesses visible so that several
-  // reasonable patterns on the same board never leave the question ambiguous.
-  const showPattern=found.size>0||guided||q.tap||base<6&&id%4!==2||topic===14;
+  const lesson=level%10+1,early=lesson<=3,final=finalRound();
   const trace=tracing(),path=trace?paths()[branch]:null;
-  const mark=hunt?(reveal||hint>1?hunt.targets:[...found]):trace?path.slice(0,step).map(([i])=>i):showPattern?info.pattern:[];
-  const focus=info.filter;
-  const filter=focus.length && !showAll && (hunt?hint>0||reveal:guided);
-  const target=result?.[0]??q.i;
-  const answer=result?.[1]??q.v;
-  const lesson=level%10+1;
-  $('stage').textContent='Level '+lesson+' · '+levels[base];
+  const target=result?.[0]??q.i,answer=result?.[1]??q.v;
+  const move=moves?.find(m=>m.i===target&&m.v===answer);
+  const proof=move?.info||info;
+  const placing=!!moves||info.place||trace;
+  const assisted=!final&&(finished||hint>0||phase==='wrong');
+  const guided=assisted||lesson<=5;
+  const showPattern=!final&&(guided||(lesson===6&&id%4===0)||(lesson===8&&topic>=3)||found.size>0||trace);
+  const mark=hunt?(reveal||hint>1?hunt.targets:[...found]):trace?path.slice(0,step).map(([i])=>i):showPattern?proof.pattern:[];
+  const focus=proof.filter;
+  const filter=focus.length&&!showAll&&(hunt?hint>0||reveal:guided);
+  const automaticNotes=!final&&(showAll||assisted&&topic>1||topic>2&&lesson<9||topic===1&&hint);
+  const area=hunt?hunt.area:lesson>=9&&!assisted?[]:
+    topic===1&&q.free&&!assisted?units[row(exercise.x)]:proof.region;
+  const reason=trace?q.reason:move&&!proof.place?proof.proof+' '+move.reason:proof.proof;
+  const action=trace?'Test ':placing?'Place ':'Remove ';
+  $('stage').textContent='Level '+lesson+' · '+levels[lesson-1];
   $('round').textContent='Challenge '+(id%4+1)+'/4';
   $('progress').value=id%4+Number(solved&&!trace);
-  const reason=trace?q.reason:info.proof;
-  const action=trace?'Test ':info.place?'Place ':'Remove ';
-  if(phase==='wrong')speak('Try again',explainMiss(q));
+  if(phase==='wrong')speak('Try again',lesson>=9?'That move doesn’t follow from '+topics[topic][0]+'. Check the pattern and try another move.':explainMiss(q));
   else if(hunt){
     if(reveal)speak('Find these cells',hunt.targets.map(pos).join(', ')+'. '+info.hint);
     else if(hint)speak('Look closer',info.hint);
     else speak('Spot the pattern',hunt.prompt);
   }
-  else if(finished)speak((solved?'✓ Correct · ':'Solution · ')+action+answer+(info.place||trace?' at ':' from ')+pos(target),reason);
+  else if(finished)speak((solved?'✓ Correct · ':'Solution · ')+action+answer+(placing?' at ':' from ')+pos(target),reason);
   else if(hint)speak(hint===1?'Look closer':'One more clue',hint===1?q.help||info.hint:reason);
+  else if(moves&&lesson<9)speak(topics[topic][1],'Find a '+topics[topic][0]+' in the blue area. Select its cell and enter the digit.');
+  else if(moves)speak(final?'Your turn':'Find a placement','Use '+topics[topic][0]+' to find a cell and its digit.'+(proof.place?'':' Look for a single after eliminating notes.'));
   else if(trace)speak((topic===14?'Trace the chain':'Path '+(branch+1)+' of 2')+' · Step '+step+' of '+(path.length-1),q.intro);
+  else if(early){
+    const clue=lesson===2||topic===1||topic===15?info.hint:info.focus;
+    speak(topics[topic][1],lesson===1?topics[topic][2]:clue);
+  }
+  else if(q.free)speak(topics[topic][1],info.place?'Find the digit both paths force in the teal pattern.':'Use the teal pattern to rule out a pencil mark.');
   else if(topic===15)speak('Bring the paths together',info.focus);
   else if(topic===14)speak('Now remove a note','Either the first end is '+d[0]+', or the last end must be '+d[0]+'. Look for a cell that sees both ends.');
-  else speak(info.focus,first||base===0?topics[topic][2]:base<3?info.hint:
-    info.place?'Read the highlighted area. Use a hint if you get stuck.':'Use the small pencil marks to find a note this pattern rules out.');
-  $('task').textContent=finished?(reveal?'Try it yourself to finish this challenge.':trace?'This digit follows from your assumption.':info.place?'You found the forced digit.':'You ruled out a note.') : q.ask;
-  $('notes').hidden=topic===0;
-  $('notes').textContent=showAll?'Focus view':'All notes';
+  else if(topic===2)speak('Which digit belongs here?','Which digit has only one possible spot in the blue area?');
+  else speak(info.focus,lesson<=5?topics[topic][2]:info.place?'Check the highlighted area.':'Use the pencil marks to find a note this pattern rules out.');
+  $('task').textContent=finished?(reveal?'Try it yourself to finish this challenge.':trace?'This digit follows from your assumption.':placing?'You found the forced digit.':'You ruled out a note.') : q.ask;
+  $('rule').hidden=final;
+  $('notes').hidden=final?phase!=='ask':topic===0;
+  $('notes').textContent=final?(showAll?'Notes on':'Notes off'):showAll?(lesson===9?'Hide notes':'Focus view'):'All notes';
   $('notes').setAttribute('aria-pressed',String(showAll));
-  $('legend').textContent=hunt?'Blue = search area · Teal = found':trace?'Purple = assumed · Gold = next':topic<=2?'Blue = focus area':showPattern?'Teal = pattern'+(q.tap?'':' · Gold = target'):'Gold = target';
+  $('legend').textContent=lesson>=9&&!assisted?(selection>=0?'Selected '+pos(selection):''):
+    hunt?'Blue = search area · Teal = found':trace?'Purple = assumed · Gold = next':topic<=2?'Blue = focus area':showPattern?'Teal = pattern'+(q.tap&&lesson!==1||q.free?'':' · Gold = target'):'Gold = target';
   const givenDigits=trace?new Map(path.slice(0,step)):new Map();
-  const cut=finished&&!info.place&&!trace&&!hunt;
+  const cut=finished&&!placing&&!hunt;
   const board=cells.map(i=>{
-    const cell=button('',()=>respond(i),'cell');
+    const cell=button('',()=>chooseCell(i),'cell');
     const given=+g[i],notes=info.c[i],selected=!hunt&&finished&&i===target;
-    cell.disabled=!q.tap||phase!=='ask'||!!given||!!hunt&&found.has(i);
-    if((hunt?hunt.area:info.region).includes(i))cell.classList.add('zone');
+    cell.disabled=phase!=='ask'||!!hunt&&found.has(i);
+    if(area.includes(i))cell.classList.add('zone');
     if(mark.includes(i))cell.classList.add('witness');
     if(hunt&&topic===11&&i===exercise.p[1])cell.classList.add('goal');
-    if(!q.tap&&i===q.i)cell.classList.add('goal');
+    if((lesson===1&&topic>=3&&i===q.i)||(!q.tap&&(!q.free||assisted)&&i===target))cell.classList.add('goal');
     if(givenDigits.has(i))cell.classList.add('hypothesis');
+    if(phase==='ask'&&selection>=0){
+      if(sees(i,selection))cell.classList.add('peer');
+      if(given&&g[i]===g[selection])cell.classList.add('same');
+      if(i===selection)cell.classList.add('selected');
+    }
     if(wrong?.[0]===i)cell.classList.add('miss');
     if(selected)cell.classList.add('hit');
-    const digit=given||givenDigits.get(i)||(selected&&(info.place||trace)?answer:0);
-    // A single pencil mark would give away the requested placement.
-    const hideSingle=!finished&&!q.tap&&i===q.i&&(info.place||trace)&&notes.length===1;
+    const digit=given||givenDigits.get(i)||(selected&&placing?answer:0);
+    const visible=[];
     if(digit)cell.textContent=digit;
-    else if(topic===2&&!showAll&&!assisted){
-      if(base<3&&info.region.includes(i)&&!notes.includes(d[0]))cell.classList.add('blocked');
-    }else if(!hideSingle&&(showAll||topic>2||topic===2&&assisted||topic===1&&hint)){
-      cell.classList.add('notes');
-      for(const v of notes){
-        if(!showAll&&topic===2&&!info.region.includes(i))continue;
-        if(filter&&!focus.includes(v)&&!selected&&(q.tap||q.i!==i))continue;
-        const hot=(!hunt||hint||reveal)&&guided&&(focus.includes(v)||(mark.includes(i)&&d.includes(v)&&topic!==15));
+    else if(early&&topic<3&&!showAll&&!assisted){
+      if((lesson<3||topic===2)&&area.includes(i)&&(!notes.includes(q.v)||topic===1&&notes.length!==1))cell.classList.add('blocked');
+    }else if(final||automaticNotes){
+      // Never mark just the answer by hiding a single candidate in one cell.
+      const hideSingle=!finished&&placing&&notes.length===1;
+      for(const v of final?pencil[i]:notes){
+        if(!final){
+          if(hideSingle)continue;
+          if(!showAll&&topic===2&&!area.includes(i))continue;
+          if(filter&&!focus.includes(v)&&!selected&&(q.tap||q.i!==i))continue;
+        }
+        const hot=lesson===2&&q.tap&&v===q.v&&info.answers.some(([j,ds])=>j===i&&ds.includes(v))||
+          (!hunt||hint||reveal)&&guided&&(focus.includes(v)||(mark.includes(i)&&d.includes(v)&&topic!==15));
         const removed=cut&&selected&&info.answers.some(([j,ds])=>j===i&&ds.includes(v));
         const note=make('span',removed?'cut':hot?'hot':'',v);
         note.style.gridArea=(Math.ceil(v/3))+' / '+((v-1)%3+1);
-        cell.append(note);
+        cell.append(note);visible.push(v);
       }
+      if(visible.length)cell.classList.add('notes');
     }
-    cell.setAttribute('aria-label',pos(i)+(digit?' digit '+digit:hideSingle||topic<3&&!showAll?' empty':' notes '+notes.join(', ')));
+    cell.setAttribute('aria-label',pos(i)+(digit?' digit '+digit:visible.length?' notes '+visible.join(', '):' empty'));
     return cell;
   });
   $('board').replaceChildren(...board);
   $('arcs').replaceChildren();
-  if(!hunt&&(assisted||base<3||trace||topic===14)&&showPattern){
-    const routes=trace?[path.slice(0,step+1).map(([i])=>i)]:info.links;
+  if(!hunt&&(assisted||early||trace)&&showPattern){
+    const routes=trace?[path.slice(0,step+1).map(([i])=>i)]:proof.links;
     routes.forEach((path,k)=>{
       for(let j=1;j<path.length;j++){
         const a=path[j-1],b=path[j];
@@ -407,12 +458,14 @@ function render(){
   $('pad').hidden=q.tap||finished;
   $('pad').replaceChildren(...digits.map(v=>{
     const b=button(v,()=>respond(v),wrong?.[1]===v?'bad':'');
-    b.disabled=phase!=='ask';b.setAttribute('aria-label',action+v);return b;
+    b.disabled=phase!=='ask'||q.free&&(selection<0||!!+g[selection]);
+    b.setAttribute('aria-label',(final&&showAll?'Toggle note ':action)+v);return b;
   }));
   const retry=button('Retry',reset,'retry');
   const solution=button('Solution',()=>{phase='reveal';wrong=null;render();});
   const help=button(hint?'Another hint':'Hint',()=>{hint++;render();});
-  if(phase==='wrong')$('actions').replaceChildren(solution,retry);
+  if(final&&!solved)$('actions').replaceChildren(...(phase==='wrong'?[retry]:[]));
+  else if(phase==='wrong')$('actions').replaceChildren(solution,retry);
   else if(reveal)$('actions').replaceChildren(retry);
   else if(solved)$('actions').replaceChildren(button(trace?'Continue →':id%4===3?'Finish level →':'Next challenge →',advance,'primary'));
   else $('actions').replaceChildren(...(hint<2?[help,solution]:[solution,button('Try again',reset)]));
@@ -421,6 +474,15 @@ $('notes').onclick=()=>{showAll=!showAll;render();};
 document.addEventListener('keydown',e=>{
   if(!active||document.querySelector('dialog[open]')||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
   if(e.key==='Escape'){backToMap();return;}
+  if(phase==='ask'&&challenge().free&&e.key.startsWith('Arrow')){
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-9,ArrowDown:9}[e.key];
+    if(delta){
+      e.preventDefault();
+      const next=selection<0?0:selection+delta;
+      if(next>=0&&next<81&&(Math.abs(delta)===9||selection<0||row(next)===row(selection)))chooseCell(next);
+    }
+    return;
+  }
   if(phase==='ask'&&!challenge().tap&&/^[1-9]$/.test(e.key))respond(+e.key);
 });
 for(const letter of columns)$('cols').append(make('span','',letter));

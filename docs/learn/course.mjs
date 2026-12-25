@@ -17,7 +17,7 @@ export const topics=[
   ['XY-Chain','Link two-note cells','Follow cells with two notes each. Assume the first end lacks the shared end digit. Each neighbor loses the previous digit and must take its other one. The last end then has the shared digit.'],
   ['Forcing Chain','Test both possibilities','Start with a two-note cell. Follow each possibility separately. If both paths force the same number in the same square, that number must be right.']
 ];
-export const levels=['First look','Follow the clues','Find the pattern','Change direction','Read the notes','Link the clues','Fewer highlights','Independent practice','Precision round','Final challenge'];
+export const levels=['First look','Follow the clues','Find the pattern','Enter a digit','Read the notes','Link the clues','Fewer highlights','Choose a cell','Independent practice','Final challenge'];
 // One accent per technique, in path order. Keep neighboring hues far apart.
 export const colors=[
   '#22edbf','#ff921a','#489fff','#ff6abe',
@@ -56,7 +56,7 @@ export function analyze(t,o){
     case 1:
       focus='Which digit fits '+target+'?';
       hint='Check '+groups(u)+'. Together they block '+list(digits.filter(v=>v!==z))+'.';
-      proof='All eight other digits appear in the highlighted row, column or box. Only '+z+' fits all three.';
+      proof='All eight other digits appear in its row, column or box. Only '+z+' fits all three.';
       break;
     case 2:{
       filter=[z];
@@ -92,7 +92,7 @@ export function analyze(t,o){
       links=base.map(h=>p.filter(i=>units[h].includes(i)));
       answers=take(i=>!p.includes(i)&&cover.some(h=>units[h].includes(i)),d);
       hint='All '+z+' notes in those '+k+' lines fit into '+groups(cover)+'.';
-      proof='Each highlighted line needs its own '+z+'. No two can share a crossing line. This uses all of '+groups(cover)+' and clears their other '+z+' notes.';
+      proof='Each of the lines in '+groups(base)+' needs its own '+z+'. No two can share a crossing line. This uses all of '+groups(cover)+' and clears their other '+z+' notes.';
       break;
     }
     case 9: case 10:
@@ -100,7 +100,7 @@ export function analyze(t,o){
       filter=[z];links=[p];
       answers=take(i=>!p.includes(i)&&common(l,r,i),d);
       hint=pos(m)+' and '+pos(n)+' share '+(t===9?'a line':'a box')+'. They cannot both be '+z+'.';
-      proof='Each highlighted line needs '+z+'. At least one outer end ('+pos(l)+' or '+pos(r)+') must be '+z+'. Remove '+z+' from cells seeing both ends.';
+      proof='Each line needs '+z+'. At least one outer end ('+pos(l)+' or '+pos(r)+') must be '+z+'. Remove '+z+' from cells seeing both ends.';
       break;
     case 11: case 14:{
       const last=p.at(-1);
@@ -156,4 +156,39 @@ export function recognition(t,o,c){
     prompt='Where the blue rows and columns cross, find three corners with only '+d.join(' and ')+'.';
   }
   return {targets,area,prompt};
+}
+
+// A final challenge asks for a real placement, even for elimination techniques.
+// Count only singles created by the deduction, never unrelated existing singles.
+export function placements(t,o,info=analyze(t,o)){
+  if(info.place)return [[o.x,o.a[0],info.proof]];
+  const after=info.c.slice(),moves=new Map();
+  for(const [i,removed] of info.answers){
+    after[i]=after[i].filter(v=>!removed.includes(v));
+    if(after[i].length===1) moves.set(i,[i,after[i][0],'Removing '+list(removed)+' leaves only '+after[i][0]+' at '+pos(i)+'.']);
+  }
+  for(const [i,removed] of info.answers)for(const v of removed){
+    units.forEach((unit,h)=>{
+      if(!unit.includes(i))return;
+      const left=unit.filter(j=>after[j].includes(v));
+      if(left.length===1&&!moves.has(left[0])){
+        const j=left[0];
+        moves.set(j,[j,v,'Now '+pos(j)+' is the only spot for '+v+' in '+name(h)+'.']);
+      }
+    });
+  }
+  return [...moves.values()];
+}
+
+// Each alternative is a separate proof on this same board.
+export function practiceMoves(t,o){
+  const seen=new Set();
+  return [o,...(o.alternatives||[])].flatMap(pattern=>{
+    const puzzle={...pattern,g:o.g},info=analyze(t,puzzle);
+    return placements(t,puzzle,info).filter(([i])=>{
+      if(seen.has(i))return false;
+      seen.add(i);
+      return true;
+    }).map(([i,v,reason])=>({i,v,reason,info}));
+  });
 }

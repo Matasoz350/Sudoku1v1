@@ -1,4 +1,4 @@
-const version='duel-solo-7';
+const version='duel-solo-8';
 const assets=['./learn/solved.mp3','./learn/complete.mp3','./learn/','./learn/index.html','./learn/learn.mjs','./learn/learn.css','./learn/positions.json','./learn/course.mjs','./','./index.html','./style.css','./studio.css','./extras.css','./config.js','./game.js','./lesson.js','./profiles.js','./sounds.js','./extras.js','./engine.mjs','./puzzles.mjs','./icons/duel-180.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(assets))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

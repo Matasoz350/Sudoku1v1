@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {analyze,topics,levels} from '../docs/learn/course.mjs';
+import {analyze,topics,levels,practiceMoves} from '../docs/learn/course.mjs';
 const catalog=JSON.parse(readFileSync(new URL('../docs/learn/positions.json',import.meta.url)));
 
 // Independent exact cover search. Each option fills a cell and uses one
@@ -44,10 +44,34 @@ const eq=(a,b)=>assert.deepEqual([...a].sort(),[...b].sort());
 const seen=new Set();
 for(const [t,course] of catalog.entries())test(topics[t][0]+' exercises have valid witnesses and answers',()=>{
   assert.equal(course.length,levels.length*4);
-  for(const o of course){
+  for(const [index,o] of course.entries()){
     const {g,d,u,x,a,p,f}=o;
     assert.ok(!seen.has(g));seen.add(g);
     const [notes,solution]=checkGrid(g);
+    if(index>=(t<3?24:32)){
+      const moves=practiceMoves(t,o);
+      assert.ok(moves.length>0);
+      assert.equal(new Set(moves.map(m=>m.i)).size,moves.length);
+      for(const {i,v,reason,info:proof} of moves){
+        assert.equal(g[i],'0');
+        assert.equal(solution[i],v);
+        assert.doesNotMatch(reason,/undefined|NaN/);
+        if(index<32)assert.ok(groups(i).includes(u[0]));
+        if(proof.place)continue;
+        // Check a new single is genuinely forced after the recorded removals.
+        const remaining=notes.map(a=>[...a]);
+        for(const [j,ds] of proof.answers)for(const d of ds){
+          assert.notEqual(solution[j],d);
+          remaining[j]=remaining[j].filter(k=>k!==d);
+        }
+        const forced=notes[i].length>1&&remaining[i].length===1;
+        const uniqueSpot=groups(i).some(h=>{
+          const others=indices.filter(j=>j!==i&&groups(j).includes(h));
+          return others.some(j=>notes[j].includes(v))&&!others.some(j=>remaining[j].includes(v));
+        });
+        assert.ok(forced||uniqueSpot);
+      }
+    }
     const info=analyze(t,o);
     assert.deepEqual(info.c,notes);
     assert.doesNotMatch(info.hint+info.proof+info.focus,/undefined|NaN/);

@@ -1,4 +1,5 @@
 // Run with Node from the repo root. Every exercise starts with an independent grid.
+import {placements} from '../docs/learn/course.mjs';
 import {writeFileSync} from 'node:fs';
 let seed=351725;
 function random(n){
@@ -50,7 +51,8 @@ function choose(a,n,start=0){
 }
 const courses=range(16).map(()=>[]);
 const count=40;
-function search(g){
+function search(g,only){
+  const wanted=t=>only===undefined?courses[t].length<count:only===t;
   const c=all.map(i=>g[i]?[]:digits.filter(d=>!peers[i].some(j=>g[j]===d)));
   const empty=all.filter(i=>!g[i]), pairs=empty.filter(i=>c[i].length===2);
   const spots=units.map(unit=>[[],...digits.map(d=>unit.filter(i=>c[i].includes(d)))]);
@@ -61,10 +63,10 @@ function search(g){
   // p = witness cells, u = houses, d = relevant digits, x = focus cell,
   // a = valid answer digits there. f contains both forcing branches.
   function add(t,p,u,d,x,a,f){
-    if(courses[t].length>=count)return;
+    if(!wanted(t))return;
     if(t>=3 && t!==6 && t<15 && (c[x].length<=a.length || p.includes(x)))return;
     if(t>=8 && t<15 && p.some(i=>c[i].length<2))return;
-    if(t>=8 && t<15){
+    if(only===undefined && t>=8 && t<15){
       // Prefer eliminations that aren't already a direct box/line interaction.
       if(a.some(v=>range(27).some(h=>!units[h].includes(x) && spots[h][v].length &&
           spots[h][v].every(i=>sees[i][x]))))return;
@@ -89,7 +91,7 @@ function search(g){
       }
     }
     for(const n of [2,3]){
-      if(courses[n===2?5:7].length===count)continue;
+      if(!wanted(n===2?5:7))continue;
       for(const ps of choose(cells.filter(i=>c[i].length>=2 && c[i].length<=n),n)){
         const ds=unique(ps.flatMap(i=>c[i])).sort();
         if(ds.length!==n || ds.some(d=>ps.filter(i=>has(i,d)).length<2))continue;
@@ -100,7 +102,7 @@ function search(g){
       }
     }
   }
-  for(const i of empty)if(c[i].length===1 && houses[i].every(h=>units[h].filter(j=>!g[j]).length>=2))
+  for(const i of empty)if(c[i].length===1 && (only===1||houses[i].every(h=>units[h].filter(j=>!g[j]).length>=2)))
     add(1,[],houses[i],c[i],i,c[i]);
   for(const d of digits){
     for(const base of [0,9]){
@@ -130,7 +132,7 @@ function search(g){
       }
     }
   }
-  if(courses[13].length<count)for(const x of open)if(c[x].length>2){
+  if(wanted(13))for(const x of open)if(c[x].length>2){
     for(const i of units[row(x)])for(const j of units[col(x)+9]){
       const k=row(j)*9+col(i);
       if(i===x||j===x||unique([x,i,j,k].map(box)).length!==2)continue;
@@ -138,7 +140,7 @@ function search(g){
         add(13,[i,k,j],[row(x),row(j),9+col(x),9+col(i)],c[i],x,c[i]);
     }
   }
-  if(courses[11].length<count || courses[14].length<count){
+  if(wanted(11) || wanted(14)){
     function extend(path,ds){
       const start=path[0],last=path.at(-1),d=ds.at(-1);
       if(d===ds[0]){
@@ -158,7 +160,7 @@ function search(g){
   }
   // From a true digit, eliminate it in a peer. If the peer is bivalue,
   // its other digit must be true. Follow two exhaustive starts to convergence.
-  if(courses[15].length<count)for(const i of pairs){
+  if(wanted(15))for(const i of pairs){
     const paths=c[i].map(d=>{
       const paths=[[[i,d]]];
       for(const path of paths){
@@ -179,6 +181,7 @@ function search(g){
       add(15,p,[],c[i],x,[d],[a,b]);
     }
   }
+  if(only!==undefined)return pool[only];
   const eligible=pool.map((a,i)=>i).filter(i=>pool[i].length);
   // Favor the sparse patterns while collecting exactly one exercise per board.
   shuffle(eligible);
@@ -191,9 +194,7 @@ function search(g){
     courses[t].push(picks[random(picks.length)]);
   }
 }
-for(let n=0;courses.some(a=>a.length<count);n++){
-  if(n%500===0)console.log(n,courses.map(c=>c.length).join(' '));
-  if(n>20000)throw Error('Insufficient exercises');
+function puzzle(){
   const g=all.map(()=>0);
   solve(g,true);
   const gaps=38+random(19);
@@ -203,7 +204,43 @@ for(let n=0;courses.some(a=>a.length<count);n++){
     if(solve(g)!==1)g[i]=old;
     else if(++removed===gaps)break;
   }
-  search(g);
+  return g;
+}
+for(let n=0;courses.some(a=>a.length<count);n++){
+  if(n%500===0)console.log(n,courses.map(c=>c.length).join(' '));
+  if(n>20000)throw Error('Insufficient exercises');
+  search(puzzle());
 }
 for(const course of courses)course.sort((a,b)=>a.p.length-b.p.length || a.g.split('0').length-b.g.split('0').length);
+// Players choose the cell first in a named area, then board-wide. Keep a proof for each
+// placement reachable with the technique, including alternative patterns.
+function practice(t,g,preferred,regional=false){
+  const found=new Set(),proofs=[];
+  const patterns=search(g,t);
+  if(preferred)patterns.unshift(preferred);
+  for(const o of patterns){
+    if(regional&&o.u[0]!==preferred.u[0])continue;
+    const moves=placements(t,o);
+    if(!moves.some(([i])=>!found.has(i)))continue;
+    for(const [i] of moves)found.add(i);
+    proofs.push(o);
+  }
+  if(!proofs.length)return null;
+  const [first,...rest]=proofs;
+  return {...first,alternatives:rest.map(({g,...pattern})=>pattern)};
+}
+const used=new Set(courses.flat().map(o=>o.g));
+for(const [t,course] of courses.entries()){
+  for(let n=t<3?24:32;n<count;n++){
+    const old=course[n];
+    let choice=practice(t,Array.from(old.g,Number),old,n<32);
+    for(let tries=0;!choice;tries++){
+      if(tries>=20000)throw Error('Missing practice board for '+t);
+      const grid=puzzle();
+      if(!used.has(grid.join('')))choice=practice(t,grid);
+    }
+    used.add(choice.g);
+    course[n]=choice;
+  }
+}
 writeFileSync('docs/learn/positions.json','[\n'+courses.map(course=>'[\n'+course.map(o=>JSON.stringify(o)).join(',\n')+'\n]').join(',\n')+'\n]\n');
