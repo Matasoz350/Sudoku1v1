@@ -183,13 +183,12 @@ summary{font-weight:700;color:var(--tone)}
 @media(prefers-reduced-motion:no-preference){
  :root:not([data-still=true]):has(#map:not([hidden])){transition:--tone .48s ease-in-out}
  #finish[open]{animation:arrive .36s ease-out both}
- /* The two taps land at the crouch and the top of the hop. */
- #finish[open] .owl{--hop-time:.8s}
- #finish[open] .owl-hop{animation:owl-hop var(--hop-time) ease-in-out}
- #finish[open] .owl-flap{animation:owl-flap var(--hop-time) ease-in-out}
- #finish[open] .owl-shadow{animation:owl-shadow var(--hop-time) ease-in-out}
- #finish[open] .owl-eyes{animation:owl-blink var(--hop-time)}
- #finish[open] .owl-smile{animation:owl-grin var(--hop-time)}
+ #finish[open] .owl{--hop-cycle:.8s 2}
+ #finish[open] .owl-hop{animation:owl-hop var(--hop-cycle) ease-in-out}
+ #finish[open] .owl-flap{animation:owl-flap var(--hop-cycle) ease-in-out}
+ #finish[open] .owl-shadow{animation:owl-shadow var(--hop-cycle) ease-in-out}
+ #finish[open] .owl-eyes{animation:owl-blink var(--hop-cycle)}
+ #finish[open] .owl-smile{animation:owl-grin var(--hop-cycle)}
  @keyframes owl-hop{
    16%{transform:scale(1.06,.91);animation-timing-function:ease-out}
    46%{transform:translateY(-21px) rotate(-4deg);animation-timing-function:ease-in}
