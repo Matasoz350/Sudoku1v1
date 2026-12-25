@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
-import {practiceMoves,sees,colors,topics,pos,analyze,recognition} from '../docs/learn/course.mjs';
+import {solveLesson,practiceMoves,sees,colors,topics,pos,analyze,recognition} from '../docs/learn/course.mjs';
 const data=JSON.parse(readFileSync(new URL('../docs/learn/positions.json',import.meta.url)));
 test('lesson coordinates use columns a–i and rows 1–9 throughout the course',()=>{
   for(let i=0;i<81;i++)assert.equal(pos(i),'abcdefghi'[i%9]+(1+Math.floor(i/9)));
@@ -120,11 +120,42 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  }
  if(t===1&&n===2){
    assert.equal(mood.textContent,topics[1][1]);
-   assert.equal(pad.hidden,true);
+   assert.equal(pad.hidden,false);
    assert.equal(board.children[54]['aria-label'],'a7 empty');
  }
  const info=analyze(t,o);
- if(lesson<=3)assert.equal(pad.hidden,true);
+ if(lesson<=3){
+   assert.equal(pad.hidden,false);
+   assert.ok(pad.children.every(b=>!b.disabled));
+   assert.ok(board.children.every(b=>!b.className.includes('blocked')));
+   const target=()=>board.children[o.x];
+   assert.ok(target().className.includes('goal'));
+   const before=db['duel-lessons-v1:guest'];
+   press(target());
+   assert.equal(solves,0);
+   assert.equal(db['duel-lessons-v1:guest'],before);
+   assert.ok(target().className.includes('goal'));
+   assert.doesNotMatch(target().className,/selected|hit|peer|miss/);
+   if(t<3){
+     assert.equal(target().textContent,'');
+     assert.equal(nodes.task.textContent,'Place a digit at '+pos(o.x)+'.');
+     assert.doesNotMatch(nodes.speech.textContent,/highlighted [1-9]|only [1-9] fits/);
+   }
+ }
+ // The Full House example with h8 as the goal used to turn blue after selecting i7.
+ if(t===0&&n===12){
+   assert.equal(pos(o.x),'h8');
+   press(board.children[62]);
+   assert.match(board.children[62].className,/selected/);
+   assert.match(board.children[70].className,/goal/);
+   assert.doesNotMatch(board.children[70].className,/peer|selected|same/);
+   press(board.children[70]);
+ }
+ if(t===1&&n===4){
+   assert.equal(pos(o.x),'b4');
+   assert.match(board.children[28].className,/goal/);
+   assert.doesNotMatch(nodes.task.textContent,/only 2/);
+ }
  if(final){
    finals++;
    assert.equal(nodes.arcs.children.length,0);
@@ -173,6 +204,44 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  }
  const follow=lesson<4||lesson>7?[]:t===14?o.p.map((i,j)=>[i,o.d[j+1]]).slice(1):o.f?o.f.flatMap(path=>path.slice(1)):[];
  const options=lesson>=9||lesson>=7&&t<3?practiceMoves(t,o):[];
+ // Extra moves should survive a retry, but never leak into another challenge.
+ assert.ok(board.children.every(cell=>!cell.className.includes('extra')));
+ if((t<3&&n<24||lesson>=9||t===15&&lesson<=3)&&n%4===0){
+   const solution=solveLesson(o.g);
+   const other=t===0&&n===32?7:solution.findIndex((v,i)=>!+o.g[i]&&i!==o.x&&!options.some(m=>m.i===i));
+   const before=db['duel-lessons-v1:guest'],progress=nodes.progress.value;
+   if(t===0&&n===32){
+     assert.equal(pos(o.x),'e2');
+     assert.equal(solution[7],1);
+     // A 5 also fits the local clues at h1, but cannot solve the puzzle.
+     assert.ok(info.c[7].includes(5));
+     press(board.children[7]);press(pad.children[4]);
+     assert.match(mood.textContent,/Try again/);
+     press(actions.children[1]);
+   }
+   press(board.children[other]);
+   cues.length=0;
+   if(t===0&&n===32)events.keydown({key:'1'});
+   else press(pad.children[solution[other]-1]);
+   assert.deepEqual(cues.splice(0),mute?[]:['correct']);
+   assert.equal(board.children[other].textContent,solution[other]);
+   assert.match(board.children[other].className,/extra/);
+   assert.doesNotMatch(board.children[other].className,/hit|miss/);
+   assert.match(mood.textContent,/Nice find/);
+   assert.ok(nodes.speech.textContent.includes(pos(other)));
+   assert.equal(nodes.progress.value,progress);
+   assert.equal(db['duel-lessons-v1:guest'],before);
+   assert.equal(solves,0);
+   assert.equal(pad.hidden,false);
+   if(final)assert.ok(board.children.every(cell=>!cell.className.includes('goal')));
+   if(lesson<=6)assert.match(board.children[o.x].className,/goal/);
+   if(t===0&&n===32){
+     assert.match(nodes.speech.textContent,/1 .*h1/);
+     press(board.children[other]);assert.ok(pad.children.every(b=>b.disabled));
+     events.keydown({key:'2'});
+     assert.equal(board.children[7].textContent,1);
+   }
+ }
  const move=options.at(-1);
  if(move&&move.i!==options[0].i)alternates++;
  const moves=[...follow,move?[move.i,move.v]:[o.x,o.a[0]]];
@@ -181,11 +250,10 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
  for(const [step,[i,v]] of moves.entries()){
    assert.ok(nodes.round.textContent.endsWith((n%4+1)+'/4'));
    assert.equal(board.children.length,81);
-   assert.equal(pad.hidden,lesson<=3);
+   assert.equal(pad.hidden,false);
    if(n%4===0){
      if(free)press(board.children[i]);
-     if(!pad.hidden)press(pad.children.find((b,j)=>!o.a.includes(j+1)&&j+1!==v));
-     else press(board.children.find((cell,j)=>!cell.disabled&&!+o.g[j]&&!info.answers.some(([k,ds])=>k===j&&ds.includes(v))));
+     press(pad.children.find((b,j)=>!o.a.includes(j+1)&&j+1!==v));
      await Promise.resolve();
      assert.deepEqual(cues.splice(0),mute?[]:['incorrect']);
      assert.match(mood.textContent,/Try again/);
@@ -203,7 +271,7 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    }
    if(free)press(board.children[i]);
    if(final&&n%4===1)events.keydown({key:String(v)});
-   else press(pad.hidden?board.children[i]:pad.children[v-1]);
+   else press(pad.children[v-1]);
    await Promise.resolve();
    if(mute)assert.equal(cues.length,0);
    else assert.equal(cues.at(-1),'correct');
@@ -212,6 +280,7 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    solves=0;
    assert.match(mood.textContent,/Correct/);
    assert.ok(board.children[i].className.includes('hit'));
+   if(t===0&&n===32)assert.equal(board.children[7].textContent,1);
    press(actions.children[0]);steps++;
  }
  if(n%4===3){

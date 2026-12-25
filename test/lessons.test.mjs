@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {analyze,topics,levels,practiceMoves} from '../docs/learn/course.mjs';
+import {solveLesson,analyze,topics,levels,practiceMoves} from '../docs/learn/course.mjs';
 const catalog=JSON.parse(readFileSync(new URL('../docs/learn/positions.json',import.meta.url)));
 
 // Independent exact cover search. Each option fills a cell and uses one
@@ -48,6 +48,7 @@ for(const [t,course] of catalog.entries())test(topics[t][0]+' exercises have val
     const {g,d,u,x,a,p,f}=o;
     assert.ok(!seen.has(g));seen.add(g);
     const [notes,solution]=checkGrid(g);
+    assert.deepEqual(solveLesson(g),solution);
     if(index>=(t<3?24:32)){
       const moves=practiceMoves(t,o);
       assert.ok(moves.length>0);

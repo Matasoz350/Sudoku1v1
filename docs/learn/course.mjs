@@ -192,3 +192,34 @@ export function practiceMoves(t,o){
     }).map(([i,v,reason])=>({i,v,reason,info}));
   });
 }
+
+// Course grids have one solution. A legal candidate can still be wrong, so
+// check extra placements against the completed grid, not just nearby clues.
+export function solveLesson(grid){
+  const values=Array.from(grid,Number);
+  const used=units.map(unit=>unit.reduce((mask,i)=>mask|(1<<values[i]),0));
+  function fill(){
+    let best=-1,options;
+    for(const i of cells){
+      if(values[i])continue;
+      const taken=used[row(i)]|used[9+col(i)]|used[18+box(i)];
+      const choices=digits.filter(d=>!(taken&(1<<d)));
+      if(!choices.length)return false;
+      if(best<0||choices.length<options.length){
+        best=i;options=choices;
+        if(choices.length===1)break;
+      }
+    }
+    if(best<0)return true;
+    const groups=[row(best),9+col(best),18+box(best)];
+    for(const d of options){
+      values[best]=d;
+      for(const h of groups)used[h]|=1<<d;
+      if(fill())return true;
+      for(const h of groups)used[h]&=~(1<<d);
+    }
+    values[best]=0;
+    return false;
+  }
+  return fill()?values:null;
+}
