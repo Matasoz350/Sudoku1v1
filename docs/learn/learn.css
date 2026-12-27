@@ -113,6 +113,7 @@ progress::-moz-progress-bar{background:var(--tone)}
 .cell.notes{grid-template:repeat(3,1fr)/repeat(3,1fr);padding:.22cqw;font-size:3.1cqw;font-weight:590;color:#506480}
 .notes span{width:100%;text-align:center}
 .notes .hot{background:#ffdb70;color:#191d2c;border-radius:4px;font-weight:860}
+.notes .note-match{color:#080f1c;font-weight:900;transform:scale(1.08)}
 .cell.zone{background:#dcecff}
 .cell.peer{background:#dcecff}
 .cell.zone:where(.peer){background:#c2dfff}

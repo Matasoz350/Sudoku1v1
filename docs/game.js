@@ -26,6 +26,7 @@ const soloRequested = params.has('solo');
 let socket, state, selected = -1, offset = 0, retry, nextSync = 0, online = false;
 let leavingRoom = false;
 let pencil = false, sequence = 0, resultShown = false;
+let keypadDigit = 0;
 const pending = new Map();
 function playButtonTap() {
   const ready = boardAudio.unlock();
@@ -177,6 +178,7 @@ function playable(type = 'move') {
 }
 function edit(type, digit, tapped = false) {
   if (!playable(type)) return;
+  if (type === 'undo' || type === 'erase') keypadDigit = 0;
   if (type === 'move' && state.board[selected] && !state.wrong[selected]) return;
   if (state.shared && type !== 'move' && !(type === 'erase' && state.wrong[selected])) return;
   if (type !== 'undo' && (selected < 0 || state.clues[selected])) return;
@@ -222,7 +224,15 @@ function displayBoard() {
   return {board, notes, wrong};
 }
 function move(digit, tapped = false) {
-  if (!$('pad').children[digit-1].disabled) edit(pencil ? 'note' : 'move', digit, tapped);
+  if (!state?.board || $('pad').children[digit-1].disabled) return;
+  // The keypad can also be used to find notes while a clue is selected.
+  if (state.board[selected] && !state.wrong[selected]) {
+    keypadDigit = digit;
+    highlightNotes(digit);
+    return;
+  }
+  keypadDigit = pencil ? digit : 0;
+  edit(pencil ? 'note' : 'move', digit, tapped);
 }
 function markCompletedDigits(board, wrong) {
   const counts = Array(10).fill(0);
@@ -283,6 +293,7 @@ function togglePencil() {
 }
 function choose(index, focus = false) {
   boardAudio.unlock();
+  keypadDigit = 0;
   if (state?.coop && state.board && state.winner === null && selected !== index)
     send({type:'select', index});
   selected = index;
@@ -292,6 +303,11 @@ function choose(index, focus = false) {
 function highlightsTile(index, selection) {
   return selection >= 0 && (index%9 === selection%9 || Math.floor(index/9) === Math.floor(selection/9) ||
     (Math.floor(index/27) === Math.floor(selection/27) && Math.floor(index%9/3) === Math.floor(selection%9/3)));
+}
+function highlightNotes(digit) {
+  for (const mark of $('grid').querySelectorAll('.notes span:not(:empty)')) {
+    mark.classList.toggle('note-match', Number(mark.textContent) === digit);
+  }
 }
 function paintBoard(selectionOnly = false) {
   if (!state?.board) return;
@@ -328,6 +344,7 @@ function paintBoard(selectionOnly = false) {
     cell.setAttribute('aria-label', tr("Row {0}, column {1}", 1+Math.floor(i/9), 1+i%9)+', '+
       (value || (marks ? tr("notes {0}", label.join(', ')) : tr("empty")))+(owner === 0 ? tr(", blue") : owner === 1 ? tr(", red") : '')+(view.wrong?.[i] ? tr(", incorrect") : '')+(i === partner ? tr(", selected by your partner") : ''));
   }
+  highlightNotes(heldDigit || keypadDigit || view.board[selected]);
 }
 function countIn(remaining) {
   const count = $('countIn');
@@ -515,7 +532,7 @@ function render(s) {
   if (previous && previous.round !== s.round) {
     clearTimeout(finishTimer); finishTimer = 0;
     $('result').close(); $('again').hidden = true;
-    selected = -1; resultShown = false; status('');
+    selected = -1; keypadDigit = 0; resultShown = false; status('');
     if (pencil) togglePencil();
   }
   $('modeTitle').textContent = s.solo ? tr("Solo") : tr("1 vs 1");
@@ -918,7 +935,7 @@ for (let i=0;i<81;i++) {
   const cell=document.createElement('button'); cell.className='tile';
   cell.onanimationend = e => { if (e.animationName === 'tile-wave') cell.classList.remove('wave'); };
   cell.onfocus=()=>{ if (selected !== i) choose(i); };
-  cell.onclick=()=>{if(selected !== i)choose(i);if(heldDigit)move(heldDigit,true)}; $('grid').append(cell);
+  cell.onclick=()=>{if(selected !== i || keypadDigit)choose(i);if(heldDigit)move(heldDigit,true)}; $('grid').append(cell);
 }
 for (let d=1;d<=9;d++) {
   const key=document.createElement('button'); key.textContent=d;

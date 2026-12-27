@@ -63,7 +63,7 @@ const profile=localStorage.getItem('sudoku-profile-code');
 const slot='duel-lessons-v1:'+(profile||'guest');
 const saved=Array(160).fill(0);
 let bank,topic=0,level=0,id=0,exercise,info,phase,hint,wrong,showAll,result,branch,step;
-let hunt,found,moves,selection,pencil;
+let hunt,found,moves,selection,pencil,pencilDigit;
 let boardValues,solution,sideMove;
 let active=false,manual=false,needsSync=false,syncing=false;
 function merge(values){
@@ -215,7 +215,7 @@ function start(index){
   id=index; exercise=bank[topic][id%40];info=analyze(topic,exercise);
   const n=level%10+1;
   showAll=n===9&&topic>2;branch=0;step=1;selection=-1;
-  pencil=cells.map(()=>new Set());
+  pencil=cells.map(()=>new Set());pencilDigit=0;
   boardValues=Array.from(exercise.g,Number);
   solution=null;
   // Singles start with a smaller search area before full-board practice.
@@ -270,6 +270,7 @@ function challenge(){
 // A tap can identify a pattern, but only a digit entry can solve a challenge.
 function chooseCell(i){
   if(phase!=='ask')return;
+  pencilDigit=0;
   sideMove=null;
   if(hunt&&!boardValues[i]){
     const matches=hunt.targets.includes(i);
@@ -307,6 +308,7 @@ function respond(v){
   if(i<0||boardValues[i])return;
   if(finalRound()&&showAll){
     const notes=pencil[i];
+    pencilDigit=v;
     if(notes.has(v))notes.delete(v);else notes.add(v);
     sound('correct');render();return;
   }
@@ -424,6 +426,7 @@ function render(){
     hunt?tr("Blue = search area · Teal = found"):trace?tr("Purple = assumed · Gold = next"):topic<=2?tr("Blue = focus area{0}", goal>=0?tr(" · Yellow = target"):''):showPattern?tr("Teal = pattern{0}", goal>=0?tr(" · Yellow = target"):''):tr("Yellow = target");
   const givenDigits=trace?new Map(path.slice(0,step)):new Map();
   const cut=finished&&!placing&&!hunt;
+  const activeDigit=phase==='ask'&&(boardValues[selection]||pencilDigit);
   const board=cells.map(i=>{
     const cell=button('',()=>chooseCell(i),'cell');
     const given=boardValues[i],selected=!hunt&&finished&&i===target;
@@ -455,6 +458,7 @@ function render(){
         const hot=(!hunt||hint||reveal)&&guided&&(topic!==2||assisted)&&(focus.includes(v)||(mark.includes(i)&&d.includes(v)&&topic!==15));
         const removed=cut&&selected&&info.answers.some(([j,ds])=>j===i&&ds.includes(v));
         const note=make('span',removed?'cut':hot?'hot':'',v);
+        if(v===activeDigit)note.classList.add('note-match');
         note.style.gridArea=(Math.ceil(v/3))+' / '+((v-1)%3+1);
         cell.append(note);visible.push(v);
       }

@@ -185,6 +185,16 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    const before=db['duel-lessons-v1:guest'];
    press(nodes.notes);press(pad.children[2]);press(pad.children[5]);
    assert.deepEqual(board.children[blank].children.map(b=>b.textContent),[3,6]);
+   assert.match(board.children[blank].children[1].className,/note-match/);
+   const clue=o.g.search(/[36]/);
+   if(clue>=0){
+     press(board.children[clue]);
+     for(const note of board.children[blank].children){
+       assert.equal(note.className.includes('note-match'),note.textContent===+o.g[clue]);
+     }
+     press(board.children[blank]);
+     assert.ok(board.children[blank].children.every(b=>!b.className.includes('note-match')));
+   }
    events.keydown({key:'3'});
    assert.deepEqual(board.children[blank].children.map(b=>b.textContent),[6]);
    press(nodes.notes);

@@ -15,6 +15,7 @@ dialog:focus { outline: none; }
 .tile.wrong { color: #b42340; }
 .notes { position: absolute; inset: 2px; display: grid; grid-template: repeat(3,1fr) / repeat(3,1fr); color: #395754; font: 550 clamp(.54rem,2.5vw,.88rem)/1 system-ui,sans-serif; }
 .notes span { display: grid; place-items: center; }
+.notes .note-match { color: #080f1c; font-weight: 900; transform: scale(1.12); }
 .difficulty { display: flex; flex-direction: column; gap: .4rem; max-width: 15rem; margin-bottom: 1rem; font-size: .9rem; font-weight: 650; }
 .difficulty select { font: inherit; color: var(--ink); background: #fffef9; border: 1px solid #849b92; border-radius: 8px; padding: .7rem; }
 .level { display: inline-block; color: #366356; font-size: .84rem; font-weight: 700; }

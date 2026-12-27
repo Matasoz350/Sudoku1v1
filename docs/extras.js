@@ -264,6 +264,8 @@ $('dailyOpen').onclick=async()=>{
 let heldDigit=0,holdTimer,skipTap=false;
 function lockDigit(d){
   heldDigit=d;
+  keypadDigit=0;
+  if(state?.board)highlightNotes(d||state.board[selected]);
   Array.from($('pad').children).forEach((key,i)=>key.classList.toggle('locked',i+1===d));
 }
 function tapDigit(d){
