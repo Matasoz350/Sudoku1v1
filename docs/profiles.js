@@ -4,10 +4,14 @@
   let me, section='stats', backClosesActivity=false, inviting=false, revision=0;
   const key=()=>localStorage.getItem('sudoku-login');
   const welcome=$('welcome'), welcomeSeen='duel-welcome-seen';
+  const memberPages=new Set(['account','stats','friends','invites','career']);
   let directAuth=false;
   function accountAccess(){
     const signedIn=!!key();
     $('accountLinks').hidden=offlineOnly||signedIn;
+    for(const button of panel.querySelectorAll('[data-page]')){
+      if(memberPages.has(button.dataset.page))button.disabled=offlineOnly||!signedIn;
+    }
     if((signedIn||offlineOnly)&&welcome.open)welcome.close();
     if(signedIn&&!localStorage.getItem(welcomeSeen))localStorage.setItem(welcomeSeen,'1');
   }
@@ -347,7 +351,7 @@
     }
     section=page;
     const elements=[];
-    const protectedPage=['account','stats','friends','invites','career'].includes(page);
+    const protectedPage=memberPages.has(page);
     const token=key();
     content.replaceChildren();
     $('profileMenu').hidden=page!=='hub';

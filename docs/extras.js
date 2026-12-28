@@ -536,9 +536,6 @@ function setOfflineMode(value){
   rootUI.classList.toggle('offline',value);
   $('offlineNotice').hidden=!value;
   for(const id of ['create','openCodeEntry','dailyOpen','activityBell'])$(id).disabled=value;
-  for(const button of document.querySelectorAll('#profileMenu [data-page]')){
-    if(!['settings','guide'].includes(button.dataset.page))button.disabled=value;
-  }
   offlineButton.hidden=value;
   if(value&&$('joinDialog').open)closeCodeEntry();
   if(!$('challenge').hidden){

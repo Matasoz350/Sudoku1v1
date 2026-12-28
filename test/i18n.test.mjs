@@ -31,14 +31,16 @@ function page(store,onLine=true,search=''){
     closest(selector){return this.matches(selector)?this:this.parent?.closest(selector);}
     querySelector(selector){return (selector===':scope > svg'||selector==='svg')?new Element():this.querySelectorAll(selector)[0];}
     querySelectorAll(selector){
-      if(selector==='[data-page]')return [settings,stats,friends];
+      if(selector==='[data-page]')return menu;
       return this.children.flatMap(child=>child.matches(selector)?[child]:child.querySelectorAll(selector));
     }
   }
-  const settings = new Element(), stats = new Element(), friends = new Element();
-  friends.dataset.page='friends';
-  stats.dataset.page='stats';
-  settings.dataset.page='settings';
+  const menu=[...read('index.html').matchAll(/data-page="([^"]+)"/g)].map(([,page])=>{
+    const button=new Element('button');
+    button.dataset.page=page;
+    return button;
+  });
+  const [settings,stats,friends]=['settings','stats','friends'].map(page=>menu.find(b=>b.dataset.page===page));
   for(const [,id] of read('index.html').matchAll(/\bid="([^"]+)"/g)) nodes[id]=new Element();
   const home={data:' Play solo '};
   nodes.codeInput.placeholder='Room code';
@@ -46,7 +48,7 @@ function page(store,onLine=true,search=''){
   const document={
     documentElement:new Element(),title:'Sudoku Duel',
     createTreeWalker:()=>({currentNode:null,nextNode(){return this.currentNode?null:this.currentNode=home;}}),
-    querySelectorAll:q=>q==='[placeholder]'?[nodes.codeInput]:q==='#profileMenu [data-page]'?[settings,stats,friends]:[],
+    querySelectorAll:q=>q==='[placeholder]'?[nodes.codeInput]:q==='#profileMenu [data-page]'?menu:[],
     getElementById:id=>nodes[id],createElement:tag=>new Element(tag),createElementNS:()=>new Element(),querySelector:selector=>selector==='dialog[open]'?Object.values(nodes).find(n=>n.open):new Element(),
     addEventListener(type,fn){if(type==='DOMContentLoaded')ready.push(fn);}
   };
@@ -326,11 +328,38 @@ test('welcome appears once and leaves both account shortcuts available to guests
   assert.ok(next.nodes.profilePanel.open&&!next.nodes.signup.hidden);
 });
 
+function checkProfileMenu(nodes,unlocked){
+  const buttons=nodes.profileMenu.querySelectorAll('[data-page]');
+  const enabled=buttons.filter(b=>!b.disabled).map(b=>b.dataset.page).sort();
+  assert.deepEqual(enabled,unlocked
+    ? ['account','career','friends','guide','invites','settings','stats']
+    : ['guide','settings']);
+}
+
+test('reconnecting only restores member sections for signed-in players',async()=>{
+  for(const signedIn of [false,true]){
+    const store=new Map(signedIn?[['sudoku-login','session']]:[]);
+    const {ctx,nodes,launch}=page(store);
+    ctx.WebSocket=class{close(){}};
+    await launch();
+    checkProfileMenu(nodes,signedIn);
+    ctx.setOfflineMode(true);
+    checkProfileMenu(nodes,false);
+    ctx.setOfflineMode(false);
+    ctx.setOfflineMode(false);
+    checkProfileMenu(nodes,signedIn);
+    store.delete('sudoku-login');
+    ctx.window.dispatchEvent(Object.assign(new Event('storage'),{key:'sudoku-login'}));
+    checkProfileMenu(nodes,false);
+  }
+});
+
 test('each welcome action opens the requested form and returns home after authentication',async()=>{
   for(const signin of [true,false]){
     const store=new Map();
     const {nodes,ctx,launch}=page(store);
     await launch();
+    checkProfileMenu(nodes,false);
     await nodes[signin?'welcomeSignIn':'welcomeSignUp'].onclick();
     assert.ok(!nodes.welcome.open&&nodes.profilePanel.open&&nodes.profileMenu.hidden);
     assert.ok(!nodes.profileGuest.hidden);
@@ -347,6 +376,7 @@ test('each welcome action opens the requested form and returns home after authen
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(calls[0],signin?'/api/login':'/api/create');
     assert.equal(store.get('sudoku-login'),'test-session');
+    checkProfileMenu(nodes,true);
     assert.ok(nodes.accountLinks.hidden&&!nodes.profilePanel.open);
     assert.equal(nodes.avatarLabel.textContent,'Test');
   }
