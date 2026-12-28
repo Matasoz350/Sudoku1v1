@@ -5,7 +5,8 @@ import {createContext,runInContext} from 'node:vm';
 
 const read = file => readFileSync(new URL('../docs/'+file,import.meta.url),'utf8');
 
-function page(store,onLine=true){
+function page(store,onLine=true,search=''){
+  const ready=[];
   const nodes = {};
   class Element {
     constructor(tag){this.tag=tag;}
@@ -20,6 +21,9 @@ function page(store,onLine=true){
     removeAttribute(name){delete this[name];}
     cloneNode(){return new Element();}
     focus(){}
+    reset(){}
+    showModal(){this.open=true;}
+    close(){this.open=false;this.onclose?.();}
     click(){this.onclick();}
     after(node){this.nextElementSibling=node;}
     classList={toggle(){},contains(){return true;}};
@@ -43,17 +47,22 @@ function page(store,onLine=true){
     documentElement:new Element(),title:'Sudoku Duel',
     createTreeWalker:()=>({currentNode:null,nextNode(){return this.currentNode?null:this.currentNode=home;}}),
     querySelectorAll:q=>q==='[placeholder]'?[nodes.codeInput]:q==='#profileMenu [data-page]'?[settings,stats,friends]:[],
-    getElementById:id=>nodes[id],createElement:tag=>new Element(tag),createElementNS:()=>new Element(),querySelector:()=>new Element(),addEventListener(){}
+    getElementById:id=>nodes[id],createElement:tag=>new Element(tag),createElementNS:()=>new Element(),querySelector:selector=>selector==='dialog[open]'?Object.values(nodes).find(n=>n.open):new Element(),
+    addEventListener(type,fn){if(type==='DOMContentLoaded')ready.push(fn);}
   };
   const ctx=createContext({
-    document,NodeFilter:{SHOW_TEXT:4},Event,window:new EventTarget(),navigator:{userAgent:'',onLine},URLSearchParams,location:{search:''},sessionStorage:{getItem(){},removeItem(){}},boardAudio:{music(){}},
+    document,NodeFilter:{SHOW_TEXT:4},Event,window:new EventTarget(),navigator:{userAgent:'',onLine},URLSearchParams,location:{search,origin:'https://example.test',hostname:'example.test'},sessionStorage:{getItem(){},removeItem(){}},boardAudio:{music(){}},
     localStorage:{getItem:key=>store.get(key),setItem:(k,v)=>store.set(k,v)},
-    AbortController,clearTimeout,MutationObserver:class{},setInterval(){},
+    AbortController,URL,setTimeout:()=>{},clearTimeout,MutationObserver:class{},setInterval(){},
 
   });
   for (const file of ['messages.js','i18n.js']) runInContext(read(file),ctx);
   for (const file of ['game.js','lesson.js','extras.js','profiles.js']) runInContext(read(file),ctx);
-  return {nodes,settings,stats,friends,home,document,ctx};
+  async function launch(fetch=async()=>new Response(null,{headers:{'content-type':'text/javascript'}})){
+    ctx.fetch=fetch;
+    await Promise.all(ready.map(fn=>fn()));
+  }
+  return {nodes,settings,stats,friends,home,document,ctx,launch};
 }
 
 test('Settings switches text, translated attributes and locale without changing progress',async()=>{
@@ -295,4 +304,78 @@ test('starting solo during a stalled startup check opens a local puzzle',async()
   await tap;
   assert.match(ctx.location.search,/&solo=1&offline=1$/);
   assert.equal(nodes.makeRoom.disabled,false);
+});
+
+test('welcome appears once and leaves both account shortcuts available to guests',async()=>{
+  const store=new Map([['duel-language','lt']]);
+  const first=page(store);
+  await first.launch();
+  assert.ok(first.nodes.welcome.open);
+  assert.equal(first.ctx.duelI18n.t('Sign up'),'Registruotis');
+  first.nodes.playGuest.onclick();
+  assert.ok(!first.nodes.welcome.open&&!first.nodes.accountLinks.hidden);
+  assert.equal(store.has('sudoku-login'),false);
+  const next=page(store);
+  await next.launch();
+  assert.ok(!next.nodes.welcome.open);
+  await next.nodes.homeSignIn.onclick();
+  assert.ok(next.nodes.profilePanel.open&&!next.nodes.signin.hidden);
+  next.nodes.profileBack.onclick();
+  assert.ok(!next.nodes.profilePanel.open);
+  await next.nodes.homeSignUp.onclick();
+  assert.ok(next.nodes.profilePanel.open&&!next.nodes.signup.hidden);
+});
+
+test('each welcome action opens the requested form and returns home after authentication',async()=>{
+  for(const signin of [true,false]){
+    const store=new Map();
+    const {nodes,ctx,launch}=page(store);
+    await launch();
+    await nodes[signin?'welcomeSignIn':'welcomeSignUp'].onclick();
+    assert.ok(!nodes.welcome.open&&nodes.profilePanel.open&&nodes.profileMenu.hidden);
+    assert.ok(!nodes.profileGuest.hidden);
+    assert.equal(nodes.signup.hidden,signin);
+    assert.equal(nodes.signin.hidden,!signin);
+    const calls=[];
+    ctx.WebSocket=class{};
+    ctx.fetch=async path=>{
+      calls.push(path);
+      return {ok:true,json:async()=>path==='/api/continue'?{}:
+        {name:'Test',code:'test',username:'Test',token:'test-session'}};
+    };
+    nodes[signin?'signin':'signup'].onsubmit({preventDefault(){}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(calls[0],signin?'/api/login':'/api/create');
+    assert.equal(store.get('sudoku-login'),'test-session');
+    assert.ok(nodes.accountLinks.hidden&&!nodes.profilePanel.open);
+    assert.equal(nodes.avatarLabel.textContent,'Test');
+  }
+});
+
+test('welcome skips unavailable connections, existing sessions, rooms and other open screens',async()=>{
+  const store=new Map();
+  const offline=page(store,false);
+  await offline.launch();
+  assert.ok(!offline.nodes.welcome.open&&offline.nodes.accountLinks.hidden);
+  const weak=page(store);
+  await weak.launch(async()=>{throw Error('offline');});
+  assert.ok(!weak.nodes.welcome.open&&weak.nodes.accountLinks.hidden);
+  for(const query of ['?room=ABCD2345','?setup=duel','?setup=offline']){
+    const deepLink=page(store,true,query);
+    await deepLink.launch();
+    assert.ok(!deepLink.nodes.welcome.open);
+  }
+  const busy=page(store);
+  busy.nodes.joinDialog.showModal();
+  await busy.launch();
+  assert.ok(!busy.nodes.welcome.open);
+  const connected=page(store);
+  await connected.launch();
+  assert.ok(connected.nodes.welcome.open);
+  connected.ctx.navigator.onLine=false;
+  connected.ctx.window.dispatchEvent(new Event('offline'));
+  assert.ok(!connected.nodes.welcome.open&&connected.nodes.accountLinks.hidden);
+  const signedIn=page(new Map([['sudoku-login','session']]));
+  await signedIn.launch();
+  assert.ok(!signedIn.nodes.welcome.open&&signedIn.nodes.accountLinks.hidden);
 });

@@ -85,6 +85,10 @@
         Learn
       </a>
     </div>
+    <div id="accountLinks" hidden>
+      <button id="homeSignUp" type="button" aria-haspopup="dialog">Sign up</button>
+      <button id="homeSignIn" type="button" aria-haspopup="dialog">Sign in</button>
+    </div>
   </div>
   <dialog id="joinDialog" aria-labelledby="joinTitle">
     <form id="joinRoom">
@@ -133,6 +137,24 @@
   <button id="erase" title="Erase this tile (Delete)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 14 9-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 8H8l-5-5z M8 9l9 8 M12 20h10"/></svg>Erase</button>
   <button id="pencil" title="Toggle pencil mode (P)" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16 11-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L8 20l-5 1z M13 6l5 5"/></svg>Pencil <small id="mode">Off</small></button>
 </div><div id="pad" aria-label="Enter a digit"></div><div class="board-actions"><button id="surrender">Surrender</button></div></section>
+<dialog id="welcome" aria-labelledby="welcomeTitle" aria-describedby="welcomeText">
+  <svg aria-hidden="true" viewBox="0 0 84 84" width="84" height="84">
+    <g transform="rotate(-9 42 42)">
+      <rect x="7" y="9" width="70" height="70" rx="18" fill="var(--deep)"/>
+      <rect x="7" y="5" width="70" height="70" rx="18" fill="var(--accent)"/>
+      <g fill="#fffae4"><rect x="17" y="15" width="15" height="15" rx="4"/><rect x="34.5" y="15" width="15" height="15" rx="4"/><rect x="17" y="32.5" width="15" height="15" rx="4"/></g>
+      <circle cx="42" cy="40" r="7.5" fill="#ffd066"/>
+      <g fill="var(--piece)"><rect x="52" y="32.5" width="15" height="15" rx="4"/><rect x="34.5" y="50" width="15" height="15" rx="4"/><rect x="52" y="50" width="15" height="15" rx="4"/></g>
+    </g>
+  </svg>
+  <h2 id="welcomeTitle">Welcome to Sudoku Duel</h2>
+  <p id="welcomeText">Sign up or sign in to add friends and continue solo puzzles on other devices.</p>
+  <div class="welcome-actions">
+    <button id="welcomeSignUp" type="button">Sign up</button>
+    <button id="welcomeSignIn" type="button">Sign in</button>
+  </div>
+  <button id="playGuest" type="button">Play as guest</button>
+</dialog>
 <dialog id="profilePanel" aria-labelledby="profileTitle">
 <div class="profile-shell"><div class="setup-heading"><button id="profileBack" type="button">← Back</button><h2 id="profileTitle">Profile</h2></div>
 <div id="profileMenu" hidden>

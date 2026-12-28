@@ -187,3 +187,35 @@ html:not(:lang(en)) :is(.setup-choices span,.shortcuts button,.solo-bar button,#
   html:not(:lang(en)) #dailyOpen svg { flex:none }
   html:not(:lang(en)) #challengeTabs button { white-space:normal; hyphens:auto; overflow-wrap:anywhere }
 }
+
+/* Account choices for guests. Keep both paths within reach on narrow screens. */
+#welcome {
+  width:min(390px,calc(100% - 32px)); max-height:90dvh; overflow:auto;
+  padding:clamp(20px,6vw,32px) clamp(18px,5vw,28px) 12px;
+  color:var(--ink); text-align:center;
+}
+#welcome::backdrop { background:#0b0c1a99; backdrop-filter:blur(7px) }
+#welcome svg { display:block; margin:0 auto 16px }
+#welcome h2 { margin:0; font-size:clamp(1.55rem,6.6vw,1.9rem); line-height:1.12; letter-spacing:-.04em; text-wrap:balance }
+#welcome p { margin:12px auto 22px; color:var(--quiet); font-size:1rem; line-height:1.45; text-wrap:pretty }
+#welcome .welcome-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+#welcome button,#accountLinks button {
+  min-height:44px; padding:8px 12px; font:inherit; font-weight:700;
+  border:0; background:none; color:var(--link,var(--accent)); overflow-wrap:anywhere;
+}
+#welcome .welcome-actions button { padding:10px 6px; min-height:50px; border-radius:14px; background:var(--soft); color:var(--ink) }
+#welcome .welcome-actions #welcomeSignUp { background:var(--accent); color:white }
+#welcome #playGuest { margin-top:8px; color:var(--quiet); font-size:.94rem }
+#accountLinks { display:flex; justify-content:center; align-items:center; margin-top:-12px; font-size:.94rem }
+#accountLinks button + button { display:flex; align-items:center; padding-left:0 }
+#accountLinks button + button::before { content:""; width:1px; height:16px; background:var(--line); margin-right:12px }
+:is(#welcome,#accountLinks) button:focus-visible { outline:3px solid var(--link,var(--accent)); outline-offset:2px }
+@media (max-width:680px) and (orientation:portrait) {
+  #home:has(#accountLinks:not([hidden])) .menu-art { height:clamp(94px,calc(100svh - 430px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),365px) }
+}
+@media (max-width:360px) {
+  #welcome .welcome-actions { grid-template-columns:1fr }
+}
+@media (max-height:490px) {
+  #welcome svg { display:none }
+}

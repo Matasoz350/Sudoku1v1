@@ -3,6 +3,36 @@
   const panel=$('profilePanel'), content=$('profileContent'), status=$('profileStatus');
   let me, section='stats', backClosesActivity=false, inviting=false, revision=0;
   const key=()=>localStorage.getItem('sudoku-login');
+  const welcome=$('welcome'), welcomeSeen='duel-welcome-seen';
+  let directAuth=false;
+  function accountAccess(){
+    const signedIn=!!key();
+    $('accountLinks').hidden=offlineOnly||signedIn;
+    if((signedIn||offlineOnly)&&welcome.open)welcome.close();
+    if(signedIn&&!localStorage.getItem(welcomeSeen))localStorage.setItem(welcomeSeen,'1');
+  }
+  // The earlier menu listener starts the reachability check. Never block startup
+  // or put a delayed dialog over a game, an invitation or another open panel.
+  document.addEventListener('DOMContentLoaded',async()=>{
+    if(room||params.has('setup')||offlineOnly||key()||localStorage.getItem(welcomeSeen))return;
+    await checkingConnection?.ready;
+    if(offlineOnly||key()||document.hidden||$('home').hidden||document.querySelector('dialog[open]'))return;
+    if(localStorage.getItem(welcomeSeen))return;
+    welcome.showModal();
+    localStorage.setItem(welcomeSeen,'1');
+  },{once:true});
+  $('playGuest').onclick=()=>welcome.close();
+  function startAccount(signin){
+    if(welcome.open)welcome.close();
+    if(offlineOnly||key())return;
+    // A home shortcut may be tapped while the first connection check is pending.
+    localStorage.setItem(welcomeSeen,'1');
+    authTab(signin);
+    return run(()=>open(false,'account',true));
+  }
+  $('homeSignUp').onclick=$('welcomeSignUp').onclick=()=>startAccount(false);
+  $('homeSignIn').onclick=$('welcomeSignIn').onclick=()=>startAccount(true);
+  accountAccess();
   async function api(path,data={},token=key(),signal) {
     if(offlineOnly)throw new Error(tr("Offline solo"));
     const response=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
@@ -167,6 +197,7 @@
   document.addEventListener('visibilitychange',connectActivity);
   window.addEventListener('online',connectActivity);
   window.addEventListener('duel-connection',()=>{
+    accountAccess();
     connectActivity();
     if(!offlineOnly)restoreAvatar();
   });
@@ -250,7 +281,7 @@
     }
   }
   window.addEventListener('storage',event=>{
-    if(event.key==='sudoku-login'){restoreAvatar();connectActivity();}
+    if(event.key==='sudoku-login'){accountAccess();restoreAvatar();connectActivity();}
   });
   restoreAvatar();
   function setMember() {
@@ -260,7 +291,8 @@
     $('profileMember').hidden=!me;
     $('profileTitle').textContent=me ? me.name : tr("Player profile");
   }
-  async function open(inLobby,page=inLobby?'friends':'hub') {
+  async function open(inLobby,page=inLobby?'friends':'hub',fromHome=false) {
+    directAuth=fromHome;
     inviting=inLobby;
     backClosesActivity=page==='invites';
     me=null;
@@ -601,14 +633,14 @@
     } catch(error){if(version===cardVersion)info.textContent=tr(error.message);}
   };
   $('playerCard').onclose=()=>{cardVersion++;};
-  const closesProfile=()=>section==='hub' || (section==='invites' && backClosesActivity);
+  const closesProfile=()=>directAuth || section==='hub' || (section==='invites' && backClosesActivity);
   $('profileBack').onclick=()=>closesProfile()?panel.close():run(()=>show('hub'));
   panel.oncancel=e=>{
     if(closesProfile()) return;
     e.preventDefault();
     run(()=>show('hub'));
   };
-  panel.onclose=()=>{stopLesson();revision++;content.replaceChildren();status.textContent='';};
+  panel.onclose=()=>{directAuth=false;stopLesson();revision++;content.replaceChildren();status.textContent='';};
   $('activityBell').onclick=()=>run(()=>open(false,'invites'));
   $('openProfile').onclick=()=>run(()=>open(false));
   $('friendInvite').onclick=()=>run(()=>open(true));
@@ -631,7 +663,7 @@
   setInterval(refreshFriends,10000);
   function clearLogin(){
     setFace();
-    avatar();localStorage.removeItem('sudoku-profile-name');localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();connectActivity();
+    avatar();localStorage.removeItem('sudoku-profile-name');localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();accountAccess();connectActivity();
   }
   function authTab(signin){
     $('signup').hidden=signin;$('signin').hidden=!signin;$('legacyAccess').hidden=!signin;
@@ -645,11 +677,12 @@
       if(guestKey)localStorage.setItem('duel-player-'+room+profile.code,guestKey);
     }
     const {token,...identity}=profile;
-    me=identity;localStorage.setItem('sudoku-profile-code',me.code);localStorage.setItem('sudoku-login',token);connectActivity();
+    me=identity;localStorage.setItem('sudoku-profile-code',me.code);localStorage.setItem('sudoku-login',token);accountAccess();connectActivity();
     for(const id of ['signin','signup','recover']) $(id).reset();
     setMember();
     restoreAvatar();
     if(inviting && socket){socket.onclose=null;socket.close();connect();}
+    if(directAuth&&me.username){panel.close();return;}
     await show(!me.username?'account':inviting?'friends':section==='account'?'hub':section);
   }
   $('signup').onsubmit=e=>{e.preventDefault();run(async()=>finish(await api('create',{username:$('nickname').value,password:$('newPassword').value})));};
