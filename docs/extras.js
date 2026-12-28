@@ -544,7 +544,7 @@ window.addEventListener('duel-language',()=>{
 const localSave=soloSave(resumeSlot()+':local');
 if(localSave){
   const resumeOffline=action(tr("Resume offline"),()=>{sessionStorage.setItem('duel-continue',localSave);location.search=localSave;},'alt offlineButton');
-  offlineButton.after(resumeOffline);
+  $('scanOpen').after(resumeOffline);
   window.addEventListener('duel-language',()=>resumeOffline.textContent=tr('Resume offline'));
   offlineButton.onclick=()=>{
     const body=sheet(tr("Replace offline puzzle?"));

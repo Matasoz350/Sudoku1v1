@@ -273,12 +273,17 @@ test('stalled Wi-Fi switches to the local save and restores online options on re
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(ctx.savedGame(),local);
   assert.equal(nodes.makeRoom.textContent,'Play offline');
+  assert.equal(nodes.makeRoom.nextElementSibling.hidden,true);
+  assert.equal(nodes.scanOpen.hidden,false);
+  assert.equal(nodes.scanOpen.nextElementSibling.textContent,'Resume offline');
   assert.ok(nodes.create.disabled);
   ctx.fetch=async()=>new Response(null,{headers:{'content-type':'text/javascript'}});
   ctx.checkConnection();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(ctx.savedGame(),cloud);
   assert.equal(nodes.makeRoom.textContent,'Start puzzle');
+  assert.equal(nodes.makeRoom.nextElementSibling.hidden,false);
+  assert.equal(nodes.scanOpen.hidden,false);
   assert.ok(!nodes.create.disabled&&nodes.offlineNotice.hidden);
   ctx.navigator.onLine=false;
   ctx.window.dispatchEvent(new Event('offline'));
