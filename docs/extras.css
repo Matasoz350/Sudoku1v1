@@ -235,3 +235,41 @@ html:not(:lang(en)) :is(.setup-choices span,.shortcuts button,.solo-bar button,#
 @media (max-height:490px) {
   #welcome svg { display:none }
 }
+
+/* Printed puzzles use the existing Solo setup and sheet. */
+#challenge #scanOpen {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  width:100%; min-height:50px; margin-top:14px; padding:10px; border:0;
+  border-radius:15px; background:var(--soft); color:var(--link,var(--accent)); font-weight:700;
+}
+#sheet:has(.scanner) { padding:16px; max-height:94dvh; width:min(96vw,460px) }
+#sheet .scanner { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:12px; text-align:center }
+#sheet .scanner p { margin:0; line-height:1.28; text-wrap:balance }
+#sheet .scanner small { color:var(--quiet) }
+#sheet .scanner button { padding:8px 4px; min-height:44px; overflow-wrap:anywhere; text-decoration:none }
+#sheet .scanner button:disabled { opacity:.48 }
+#sheet .scanner button:enabled:active { filter:brightness(.88) }
+#sheet .scan-row { display:flex; gap:8px }
+#sheet .scan-row button { flex:1; min-width:0 }
+#sheet .scan-row :is(.scan-main,[aria-pressed=true]) { background:var(--accent); color:white }
+.scan-view { position:relative; background:#141c20; border-radius:16px; overflow:hidden; aspect-ratio:1 }
+.scan-view video { display:block; width:100%; height:100%; object-fit:cover }
+.scan-view::after { content:""; position:absolute; inset:6%; border:2px solid #fff; border-radius:8px; box-shadow:0 0 0 100vmax #0006; pointer-events:none }
+.scan-corners { max-width:100%; max-height:54dvh; justify-self:center; cursor:crosshair; touch-action:manipulation }
+.scan-board { width:min(100%,max(260px,calc(93dvh - 328px))); justify-self:center; aspect-ratio:1; overflow:hidden; border-radius:9px }
+.scan-board canvas { display:block; width:100%; height:100% }
+.scan-grid { height:100%; display:grid; grid-template:repeat(9,1fr)/repeat(9,1fr); background:#fff }
+#sheet .scan-grid button {
+  min-height:0; min-width:0; padding:0; border-radius:0; color:#203040; background:#fcfdff;
+  font:650 clamp(15px,min(5.2vw,3.2dvh),26px)/1 system-ui;
+  border-right:1px solid #c1ccda; border-bottom:1px solid #c1ccda;
+}
+#sheet .scan-grid button:nth-child(3n) { border-right:2px solid #46586a }
+#sheet .scan-grid button:nth-child(9n) { border-right:0 }
+#sheet .scan-grid :is(:nth-child(n+19):nth-child(-n+27),:nth-child(n+46):nth-child(-n+54)) { border-bottom:2px solid #46586a }
+#sheet .scan-grid button:nth-child(n+73) { border-bottom:0 }
+#sheet .scan-grid button.uncertain { background:#ffed9c }
+#sheet .scan-grid button.conflict { background:#ffccd4; color:#8d192d }
+#sheet .scan-grid button[aria-pressed=true] { box-shadow:inset 0 0 0 3px #1875ca; background:#d6edff }
+#sheet .scan-pad { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:3px }
+#sheet .scan-pad button { padding:0; border-radius:9px; font-size:clamp(.95rem,4vw,1.14rem) }

@@ -870,6 +870,7 @@ function openSetup(solo) {
   screen('challenge');
   challengeTab(false);
   $('challengeTabs').hidden = solo;
+  $('scanOpen').hidden = !solo;
   $('setupTitle').textContent = solo ? tr("Solo Sudoku") : tr("Challenge a friend");
   if (solo) $('makeRoom').textContent = offlineOnly ? tr("Play offline") : tr("Start puzzle");
   $('setupTitle').focus({preventScroll:true});
@@ -898,6 +899,12 @@ $('solo').onclick = () => openSetup(true);
 $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
   if (state.solo) {
+    if(localOnly&&params.has('scan')){
+      const saved=JSON.parse(localStorage.getItem(resumeSlot()+':offline:'+room)||'null');
+      if(saved)startScan(saved.clues,saved.solution);
+      else location.href='./?setup=offline';
+      return;
+    }
     sessionStorage.setItem('duel-level', state.level);
     createRoom(true,'',false,false,params.has('offline')?'&offline=1':'');
   } else if (online && !state.rematch) send({type:'rematch'});

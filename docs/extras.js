@@ -483,17 +483,41 @@ function finishExtras(s,won){
   })().catch(()=>line.remove());
 }
 
+// An import uses a local room. Only its puzzle data goes into storage.
+function startScan(clues,solution){
+  const id=crypto.randomUUID();
+  localStorage.setItem(resumeSlot()+':offline:'+id,JSON.stringify({
+    clues,solution,level:'Scanned',solo:true,players:[],pause:null,start:0,end:0,winner:null
+  }));
+  location.search='?room='+id+'&solo=1&offline=1&scan=1';
+}
+$('scanOpen').onclick=async()=>{
+  const body=sheet(tr('Scan puzzle')),loading=make('p',tr('Loading…'));
+  body.append(loading);
+  try{
+    const {openScanner}=await import('./scan-ui.mjs');
+    if($('sheet').open&&body.contains(loading)){
+      openScanner({dialog:$('sheet'),body,title:$('sheetTitle'),tr,startScan,
+        hasSave:()=>!!soloSave(resumeSlot()+':local')});
+    }
+  }catch{loading.textContent=tr('Connect once to download offline puzzles.');}
+};
+
 // Use the same rules as the Worker but keep offline games entirely on this device.
 function localBoard(){
   const slot=resumeSlot()+':offline:'+room;
   const adapter={readyState:0,close(){this.readyState=3;}};
   import('./engine.mjs').then(({newRace,join,change,snapshot})=>{
     let game=JSON.parse(localStorage.getItem(slot)||'null');
+    if(params.has('scan')&&!game){
+      forgetCurrentRoom();
+      location.replace('./?setup=offline');
+      return;
+    }
     adapter.send=raw=>{
       const a=JSON.parse(raw),t=Date.now();
-      if(!game){
-        game=newRace(a.level);game.start=t;game.solo=true;join(game,a.key);
-      }
+      if(!game)game=newRace(a.level);
+      if(!game.start){game.start=t;game.solo=true;join(game,a.key);}
       const applied=!['join','sync'].includes(a.type)&&change(game,0,a,t);
       if(applied||a.type==='join')localStorage.setItem(slot,JSON.stringify(game));
       const data=JSON.stringify({...snapshot(game,0,t),ack:a.id,applied});

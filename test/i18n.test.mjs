@@ -109,7 +109,7 @@ test('each translation preserves the original variables and all lesson prompts h
       assert.deepEqual(slots(text),slots(key),key);
     }
   }
-  for(const file of ['learn/course.mjs','learn/learn.mjs','game.js','profiles.js','extras.js','lesson.js']){
+  for(const file of ['learn/course.mjs','learn/learn.mjs','game.js','profiles.js','extras.js','lesson.js','scan-ui.mjs']){
     for(const [,key] of read(file).matchAll(/\btr\(["']([^"'\n]*)["']\s*[,)]/g))
       assert.ok(Object.hasOwn(ctx.duelMessages,key),key);
   }

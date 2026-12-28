@@ -45,7 +45,7 @@ test('cached launch, offline puzzle and lessons use no network even with room qu
   assert.equal(await load('?room=123&solo=1&offline=1'),scope);
   assert.equal(await load('index.html?room=ABC'),scope);
   assert.equal(await load('learn/index.html'),absolute('learn/'));
-  for(const path of ['./','learn/','engine.mjs','puzzles.mjs','learn/course.mjs','learn/positions.json']){
+  for(const path of ['./','learn/','engine.mjs','puzzles.mjs','scan-ui.mjs','scanner.mjs','digit-weights.mjs','learn/course.mjs','learn/positions.json']){
     assert.equal(await load(path),absolute(path));
   }
   for(const path of ['./','learn/']){

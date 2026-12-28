@@ -1,8 +1,9 @@
 // Bump on every release that changes the cached app or its puzzle data.
-const version='duel-solo-20';
+const version='duel-solo-21';
 const core=[
   './','./style.css','./studio.css','./extras.css','./messages.js','./i18n.js',
   './config.js','./sounds.js','./game.js','./lesson.js','./profiles.js','./extras.js',
+  './scan-ui.mjs','./scanner.mjs','./digit-weights.mjs',
   './engine.mjs','./puzzles.mjs','./learn/','./learn/learn.mjs','./learn/learn.css',
   './learn/positions.json','./learn/course.mjs'
 ];

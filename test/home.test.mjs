@@ -36,9 +36,11 @@ test('solo and multiplayer shortcuts open their respective setup screens',()=>{
   nodes.solo.onclick();
   assert.equal(nodes.challenge.hidden,false);
   assert.equal(nodes.challengeTabs.hidden,true);
+  assert.equal(nodes.scanOpen.hidden,false);
   assert.equal(nodes.makeRoom.textContent,'Start puzzle');
   nodes.create.onclick();
   assert.equal(nodes.challengeTabs.hidden,false);
+  assert.equal(nodes.scanOpen.hidden,true);
   assert.equal(nodes.makeRoom.textContent,'Create duel');
 });
 
