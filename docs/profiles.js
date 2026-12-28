@@ -399,8 +399,10 @@
         [tr("Average solve"),s=>s.average==null?'—':time(s.average)],[tr("Tile Rush tiles"),s=>s.claims],
         [tr("Current win streak"),s=>s.currentStreak],[tr("Best win streak"),s=>s.bestStreak],[tr("Duel wins"),s=>s.wins]
       ]);
-      const historyPanel=el('div');
-      if(!friend) elements.push(el('h3',tr("Match history")),historyPanel);
+      const pageSize=20;
+      const historyPanel=el('div'), historyTitle=el('h3',tr("Match history"));
+      historyTitle.className='history-title';
+      if(!friend) elements.push(historyTitle,historyPanel);
       function updateHistory(history,level,offset,games) {
         const rows=[];
         if(history.length){
@@ -411,8 +413,19 @@
           rows.push(list);
         }
         if(!history.length)rows.push(el('p',tr("No recorded games yet.")));
-        if(offset) rows.push(button(tr("Previous"),()=>loadStats(level,offset-20)));
-        if(offset+history.length<games) rows.push(button(tr("Next"),()=>loadStats(level,offset+20)));
+        if(games>pageSize || offset){
+          const pager=el('div');
+          pager.className='history-pager';
+          pager.setAttribute('role','group');
+          pager.setAttribute('aria-label',tr("Match history"));
+          const previous=button(tr("Previous"),()=>loadStats(level,offset-pageSize,true));
+          const next=button(tr("Next"),()=>loadStats(level,offset+pageSize,true));
+          previous.disabled=offset===0;
+          next.disabled=offset+pageSize>=games;
+          const count=el('span',(1+Math.floor(offset/pageSize))+' / '+Math.ceil(games/pageSize));
+          pager.append(previous,count,next);
+          rows.push(pager);
+        }
         historyPanel.replaceChildren(...rows);
       }
 
@@ -421,7 +434,7 @@
         for(const control of filters.children)
           control.setAttribute('aria-pressed',String(control.value===level));
       }
-      async function loadStats(level,offset=0) {
+      async function loadStats(level,offset=0,paging=false) {
         const current=++request;
         selectLevel(level);
         filters.setAttribute('aria-busy','true');
@@ -434,6 +447,7 @@
           for(const [value,read] of values) countValue(value,read(stats));
           if(!friend) updateHistory(history,level,offset,stats.games);
           displayedLevel=level;
+          if(paging) historyTitle.scrollIntoView({block:'start'});
         } catch(error) {
           if(version!==revision || current!==request) return;
           if(current===1) throw error;

@@ -118,6 +118,7 @@ test('match history translates results and keeps the remaining stats aligned wit
   ctx.fetch=async path=>({ok:true,json:async()=>path==='/api/me'?{name:'Player'}:{stats:{games:2},history}});
   await stats.onclick();
   assert.equal(nodes.profileStatus.textContent,'');
+  assert.equal(nodes.profileContent.children.at(-1).children.length,1);
   const list=nodes.profileContent.children.at(-1).children[0];
   assert.equal(list.className,'match-history');
   const [duel,tournament]=list.children;
@@ -131,4 +132,43 @@ test('match history translates results and keeps the remaining stats aligned wit
   assert.deepEqual(pairs(duel),[['Laikas','5:32'],['Langeliai',45],['Klaidos',0]]);
   assert.equal(tournament.children[0].children[2].textContent,'Iškrito · #3');
   assert.deepEqual(pairs(tournament),[['Langeliai',45],['Klaidos',0]]);
+});
+
+test('history paging shows the current page and disables only unavailable directions',async()=>{
+  const store=new Map([['duel-language','lt']]);
+  const {nodes,stats,ctx}=page(store);
+  store.set('sudoku-login','test');
+  const offsets=[];
+  ctx.performance=performance;
+  ctx.cancelAnimationFrame=()=>{};
+  ctx.fetch=async(path,{body})=>({ok:true,json:async()=>{
+    if(path==='/api/me') return {name:'Player'};
+    const {offset}=JSON.parse(body);
+    offsets.push(offset);
+    const history=Array.from({length:Math.min(20,41-offset)},()=>({
+      ended:Date.UTC(2026,11,26,12),level:'Medium',mode:'Solo',outcome:'Solved',solve:332000,tiles:45,mistakes:0
+    }));
+    return {stats:{games:41},history};
+  }});
+  await stats.onclick();
+  let scrolls=0;
+  nodes.profileContent.children.at(-2).scrollIntoView=()=>scrolls++;
+  function checkPage(number){
+    const pager=nodes.profileContent.children.at(-1).children[1];
+    const [previous,count,next]=pager.children;
+    assert.equal(pager.className,'history-pager');
+    assert.equal(previous.textContent,'Atgal');
+    assert.equal(next.textContent,'Toliau');
+    assert.equal(previous.disabled,number===1);
+    assert.equal(next.disabled,number===3);
+    assert.equal(count.textContent,number+' / 3');
+    return {previous,next};
+  }
+  await checkPage(1).next.onclick();
+  await checkPage(2).next.onclick();
+  await checkPage(3).previous.onclick();
+  checkPage(2);
+  assert.deepEqual(offsets,[0,20,40,20]);
+  assert.equal(scrolls,3);
+  assert.equal(nodes.profileStatus.textContent,'');
 });
