@@ -1,6 +1,5 @@
 // Permute a uniquely solvable puzzle by Sudoku-preserving symmetries.
 import { puzzles } from './puzzles.mjs';
-const answer = '534678912672195348198342567859761423426853791713924856961537284287419635345286179';
 function shuffle(values, random) {
   for (let i = values.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -13,7 +12,7 @@ function units(random) {
 }
 export function puzzle(level,random=Math.random) {
   const seeds = puzzles[level];
-  const clues = seeds[Math.floor(random() * seeds.length)];
+  const [clues,answer] = seeds[Math.floor(random() * seeds.length)];
   const digits = [0, ...shuffle([1,2,3,4,5,6,7,8,9],random)];
   const rows = units(random), cols = units(random), transpose = random() < 0.5;
   const indices = rows.flatMap(r => cols.map(c => transpose ? c * 9 + r : r * 9 + c));

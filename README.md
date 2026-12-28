@@ -4,6 +4,21 @@ Sudoku Duel is an invite-only two-player Sudoku race. Both players press Ready, 
 
 The host chooses Easy, Medium, Hard, Expert, Master or Extreme. Select a tile to highlight its row, column, box and matching digits. Incorrect entries stay red. Pencil toggles candidate digits, Erase clears a tile, and Undo restores an edit. Mistakes still count after undo. Every third mistake triggers a personal cooldown of 10s, 30s, 1m, 1m30s, 2m, 3m, 4m, 5m, 10m, 15m, then 20m and five additional minutes per penalty after that. The result dialog compares both players’ correct tiles, mistakes and cooldowns. Refreshing or reconnecting in the same browser restores the seat, board and penalty. To play against yourself, use two different browser profiles or a private window.
 
+## Puzzle difficulty
+
+Each level draws from 32 independently generated, uniquely solvable puzzles. Shuffling digits, rows, columns and orientation preserves the logical steps. Grading runs offline so starting a game stays fast.
+
+| Level | Hardest step used by the grader |
+| --- | --- |
+| Easy | Naked singles |
+| Medium | Hidden singles |
+| Hard | Locked candidates |
+| Expert | Naked or hidden subsets |
+| Master | Two rounds of advanced patterns such as X-Wings, kites or XY-Wings |
+| Extreme | Four to six rounds of forcing chains |
+
+The grader exhausts simpler moves before trying harder ones. It also limits the number of passes and filters out borderline puzzles. See `scripts/grade-puzzles.mjs` for the acceptance rules. Run `node scripts/build-puzzles.mjs` to regenerate the bank and `node --test test/difficulty.test.mjs` to verify it.
+
 ## Continue a solo game
 
 Sign in with the same profile on both devices. Start a regular online solo puzzle on either device and choose **Continue game** on the other to resume the same board, notes and timer. Starting a new puzzle replaces the profile’s previous save. Completing the newest puzzle clears Continue without restoring an older puzzle.
