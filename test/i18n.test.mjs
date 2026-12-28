@@ -8,23 +8,30 @@ const read = file => readFileSync(new URL('../docs/'+file,import.meta.url),'utf8
 function page(store){
   const nodes = {};
   class Element {
+    constructor(tag){this.tag=tag;}
     children = [];
     dataset = {};
     style = {setProperty(){}};
     set id(id){nodes[id]=this;}
     setAttribute(name,value){this[name]=value;}
     getAttribute(name){return this[name];}
-    append(...children){this.children.push(...children);}
+    append(...children){this.children.push(...children);for(const child of children)child.parent=this;}
     replaceChildren(...children){this.children=children;}
     removeAttribute(name){delete this[name];}
     cloneNode(){return new Element();}
     focus(){}
     after(node){this.nextElementSibling=node;}
     classList={toggle(){},contains(){return true;}};
-    querySelector(selector){return (selector===':scope > svg'||selector==='svg')?new Element():null;}
-    querySelectorAll(){return [settings,stats];}
+    matches(selector){return selector===this.tag||this.className?.split(' ').some(name=>'.'+name===selector);}
+    closest(selector){return this.matches(selector)?this:this.parent?.closest(selector);}
+    querySelector(selector){return (selector===':scope > svg'||selector==='svg')?new Element():this.querySelectorAll(selector)[0];}
+    querySelectorAll(selector){
+      if(selector==='[data-page]')return [settings,stats,friends];
+      return this.children.flatMap(child=>child.matches(selector)?[child]:child.querySelectorAll(selector));
+    }
   }
-  const settings = new Element(), stats = new Element();
+  const settings = new Element(), stats = new Element(), friends = new Element();
+  friends.dataset.page='friends';
   stats.dataset.page='stats';
   settings.dataset.page='settings';
   for(const [,id] of read('index.html').matchAll(/\bid="([^"]+)"/g)) nodes[id]=new Element();
@@ -35,7 +42,7 @@ function page(store){
     documentElement:new Element(),title:'Sudoku Duel',
     createTreeWalker:()=>({currentNode:null,nextNode(){return this.currentNode?null:this.currentNode=home;}}),
     querySelectorAll:q=>q==='[placeholder]'?[nodes.codeInput]:[],
-    getElementById:id=>nodes[id],createElement:()=>new Element(),createElementNS:()=>new Element(),querySelector:()=>new Element(),addEventListener(){}
+    getElementById:id=>nodes[id],createElement:tag=>new Element(tag),createElementNS:()=>new Element(),querySelector:()=>new Element(),addEventListener(){}
   };
   const ctx=createContext({
     document,NodeFilter:{SHOW_TEXT:4},Event,window:new EventTarget(),navigator:{userAgent:'',onLine:true},URLSearchParams,location:{search:''},sessionStorage:{getItem(){},removeItem(){}},boardAudio:{music(){}},
@@ -45,7 +52,7 @@ function page(store){
   });
   for (const file of ['messages.js','i18n.js']) runInContext(read(file),ctx);
   for (const file of ['game.js','lesson.js','extras.js','profiles.js']) runInContext(read(file),ctx);
-  return {nodes,settings,stats,home,document,ctx};
+  return {nodes,settings,stats,friends,home,document,ctx};
 }
 
 test('Settings switches text, translated attributes and locale without changing progress',async()=>{
@@ -171,4 +178,50 @@ test('history paging shows the current page and disables only unavailable direct
   assert.deepEqual(offsets,[0,20,40,20]);
   assert.equal(scrolls,3);
   assert.equal(nodes.profileStatus.textContent,'');
+});
+
+test('live friend updates keep the status dot and label in sync without replacing the form',async()=>{
+  const store=new Map([['duel-language','lt']]);
+  const {nodes,friends,ctx}=page(store);
+  store.set('sudoku-login','test');
+  const peer={accepted:1,code:'peer',name:'A_Long_Name_123456789012',presence:'Offline'};
+  let socket, checkIns=0;
+  ctx.location.origin='https://example.test';
+  ctx.URL=URL;
+  ctx.setTimeout=()=>{};
+  ctx.WebSocket=class {
+    constructor(){socket=this;}
+    readyState=1;
+    send(){}
+  };
+  const endpoints={
+    '/api/me':{name:'Player',code:'mine'},'/api/friends':[peer],
+    '/api/activity':{requests:[],invites:[]},'/api/continue':{}
+  };
+  ctx.fetch=async path=>{
+    if(path==='/api/presence')checkIns++;
+    return {ok:true,json:async()=>structuredClone(endpoints[path])};
+  };
+  ctx.window.dispatchEvent(new Event('online'));
+  socket.onopen();
+  socket.onmessage({data:'refresh'});
+  nodes.profilePanel.open=true;
+  await friends.onclick();
+  assert.equal(nodes.profileStatus.textContent,'');
+  const row=nodes.profileContent.querySelector('.friend-row');
+  const input=nodes.profileContent.querySelector('input');
+  input.value='still typing';
+  assert.equal(row.dataset.presence,'Offline');
+  assert.equal(row.querySelector('.friend-controls').children.length,2);
+  for(const presence of ['Online','Playing','Offline']){
+    peer.presence=presence;
+    socket.onmessage({data:'presence'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(row.dataset.presence,presence);
+    assert.ok(row.querySelector('.presence').textContent.startsWith(ctx.duelI18n.t(presence)));
+    assert.equal(nodes.profileContent.querySelector('input').value,'still typing');
+  }
+  assert.equal(checkIns,0);
+  socket.onclose({code:1006});
+  assert.equal(checkIns,1);
 });

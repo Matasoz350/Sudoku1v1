@@ -99,36 +99,73 @@
     if(data.invites.length) expiry=setTimeout(()=>refreshActivity(token).catch(()=>{}),Math.max(1,Math.min(...data.invites.map(i=>i.expires))-Date.now()+100));
     if(panel.open && me && section==='invites') await show('invites',null,data);
   }
-  let presenceSignal;
+  let connected=false, handshake, lastFallback=0;
+  function reportPresence() {
+    if(connected && stream?.readyState===1) {
+      stream.send(state?.board && state.winner===null?'playing':'available');
+    }
+  }
+  function backupPresence() {
+    if(connected || !key() || document.hidden || !navigator.onLine || Date.now()-lastFallback<15000) return;
+    lastFallback=Date.now();
+    api('presence').catch(()=>{});
+  }
   function connectActivity() {
-    presenceSignal?.abort();presenceSignal=new AbortController();
     refreshContinue();
     activityRevision++;
-    clearTimeout(retry);clearTimeout(expiry);
+    clearTimeout(retry);clearTimeout(expiry);clearTimeout(handshake);
+    connected=false;
     if(stream){stream.onclose=null;stream.close();stream=null;}
     const token=key();
     $('activityBell').hidden=!token;
     if(token!==bannerToken) {
       bannerToken=token;
+      lastFallback=0;
       pendingActivity.clear();
       currentActivity=undefined;
       banner.hidden=true;
       badge(0);
     }
-    if(!token || document.hidden) return;
+    if(!token || document.hidden || !navigator.onLine) return;
     const url=new URL('/activity-stream',window.SUDOKU_SERVER || location.origin);
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
-    const ws=stream=new WebSocket(url);
-    ws.onopen=()=>ws.send(token);
-    ws.onmessage=()=>{
-      ws.send(state?.board && state.winner===null?'playing':'available');
+    function reconnect() {
+      if(token!==key() || document.hidden) return;
+      backupPresence();
+      retry=setTimeout(connectActivity,5000);
+    }
+    try { stream=new WebSocket(url); } catch { reconnect();return; }
+    const ws=stream;
+    handshake=setTimeout(()=>{
+      if(stream!==ws || connected)return;
+      ws.onclose=null;
+      stream=null;
+      ws.close();
+      reconnect();
+    },8000);
+    ws.onopen=()=>{if(stream===ws)ws.send(token);};
+    ws.onmessage=event=>{
+      if(stream!==ws || token!==key())return;
+      if(event.data==='presence') { refreshFriends();return; }
+      clearTimeout(handshake);
+      connected=true;
+      reportPresence();
+      refreshFriends();
       refreshActivity(token).catch(()=>{});
       if(!room) refreshContinue();
     };
-    document.addEventListener('presence',()=>{if(ws.readyState===1) ws.send(state?.board && state.winner===null?'playing':'available')},{signal:presenceSignal.signal});
-    ws.onclose=e=>{if(e.code!==1008 && token===key() && !document.hidden)retry=setTimeout(connectActivity,5000);};
+    ws.onclose=e=>{
+      if(stream!==ws)return;
+      clearTimeout(handshake);
+      connected=false;
+      stream=null;
+      if(e.code!==1008)reconnect();
+    };
   }
+  document.addEventListener('presence',reportPresence);
   document.addEventListener('visibilitychange',connectActivity);
+  window.addEventListener('online',connectActivity);
+  window.addEventListener('pageshow',e=>{if(e.persisted)connectActivity();});
   connectActivity();
   function el(tag,text) {
     const node=document.createElement(tag);
@@ -174,6 +211,7 @@
     const row=el('div'),face=el('div'),details=el('div'),heading=el('div'),controls=el('div');
     row.className='profile-row friend-row';
     face.className='face';
+    details.className='friend-info';
     heading.className='friend-name';
     heading.append(el('strong',friend.name),el('small'));
     const vs=button('',()=>versus(friend));
@@ -570,18 +608,22 @@
   $('openProfile').onclick=()=>run(()=>open(false));
   $('friendInvite').onclick=()=>run(()=>open(true));
   panel.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>run(()=>show(b.dataset.page)));
-  setInterval(async()=>{
-    if(document.hidden||!panel.open||section!=='friends'||!key())return;
-    const version=revision;
+  let friendRequest=0;
+  async function refreshFriends(){
+    if(document.hidden || !panel.open || section!=='friends' || !key())return;
+    const version=revision, request=++friendRequest;
     try{
       const list=await api('friends');
-      if(version!==revision)return;
+      if(version!==revision || request!==friendRequest)return;
+      const byCode=new Map(list.map(friend=>[friend.code,friend]));
       for(const node of content.querySelectorAll('.presence')){
-        const friend=list.find(f=>f.code===node.dataset.peer);
+        const friend=byCode.get(node.dataset.peer);
         if(friend?.accepted)updateFriend(node.closest('.friend-row'),friend);
       }
     }catch{ /* The next visible refresh retries. */ }
-  },20000);
+  }
+  // Recover missed events without rebuilding the form or interrupting typing.
+  setInterval(refreshFriends,10000);
   function clearLogin(){
     setFace();
     avatar();localStorage.removeItem('sudoku-profile-name');localStorage.removeItem('sudoku-login');localStorage.removeItem('sudoku-profile-code');me=null;content.replaceChildren();connectActivity();

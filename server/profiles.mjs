@@ -1,4 +1,5 @@
 const schema = [
+  'CREATE TABLE IF NOT EXISTS presence(player TEXT PRIMARY KEY, expires INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS lessons(player TEXT PRIMARY KEY, levels TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS solo_saves(player TEXT PRIMARY KEY, room TEXT NOT NULL, created INTEGER NOT NULL, finished INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS looks(player TEXT PRIMARY KEY, avatar TEXT, frame TEXT, title TEXT)',
@@ -63,7 +64,11 @@ export class PlayerDirectory {
   async webSocketMessage(ws, message) {
     if(message==='playing'||message==='available'){
       const id=ws.deserializeAttachment();
-      if(typeof id==='string'||id?.code) ws.serializeAttachment({code:id.code||id,playing:message==='playing'});
+      const code=id?.code||id, playing=message==='playing';
+      if(code && Boolean(id.playing)!==playing) {
+        ws.serializeAttachment({code,playing});
+        this.notifyPresence(code);
+      }
       return;
     }
     if(typeof message!=='string' || !/^[a-f0-9]{64}$/.test(message) || ws.deserializeAttachment()) return ws.close(1008,'Invalid session');
@@ -71,14 +76,29 @@ export class PlayerDirectory {
       method:'POST',headers:{Authorization:'Bearer '+message},body:'{}'
     }));
     if(!identity.ok) return ws.close(1008,'Sign in again');
-    ws.serializeAttachment((await identity.json()).code);
+    const {code}=await identity.json();
+    if(ws.readyState!==1) return;
+    ws.serializeAttachment({code,playing:false});
     ws.send('refresh');
+    this.notifyPresence(code);
   }
-  webSocketClose(ws,code) { if(ws.readyState<2) ws.close(code===1006?1000:code); }
-  notify(...codes) {
+  webSocketClose(ws,code) {
+    const peer=ws.deserializeAttachment();
+    if(ws.readyState<2) ws.close(code===1006?1000:code);
+    if(peer) this.notifyPresence(peer.code||peer);
+  }
+  notifyPresence(code) {
+    const peers=this.rows('SELECT CASE WHEN a=? THEN b ELSE a END AS code FROM links WHERE accepted=1 AND (a=? OR b=?)',code,code,code);
+    this.sendTo(peers.map(peer=>peer.code),'presence');
+  }
+  notify(...codes) { this.sendTo(codes,'refresh'); }
+  sendTo(codes,message) {
+    if(!codes.length) return;
+    const recipients=new Set(codes);
     for(const ws of this.ctx.getWebSockets?.() || []) {
-      if(ws.readyState===1 && codes.includes(ws.deserializeAttachment()?.code || ws.deserializeAttachment())) {
-        try { ws.send('refresh'); } catch { /* The browser disconnected. */ }
+      const peer=ws.deserializeAttachment();
+      if(ws.readyState===1 && recipients.has(peer?.code||peer)) {
+        try { ws.send(message); } catch { /* The browser disconnected. */ }
       }
     }
   }
@@ -145,6 +165,14 @@ export class PlayerDirectory {
     me.look=this.rows('SELECT avatar,frame,title FROM looks WHERE player=?',me.code)[0];
     if(path==='/identity' || path==='/api/me') return Response.json(me);
     const id=me.code;
+    // A short lease covers lessons and clients unable to open the activity stream.
+    if(path==='/api/presence'){
+      const now=Date.now();
+      const last=this.rows('SELECT expires FROM presence WHERE player=?',id)[0];
+      this.sql.exec('INSERT OR REPLACE INTO presence(player,expires) VALUES(?,?)',id,now+45000);
+      if(!last || last.expires<=now) this.notifyPresence(id);
+      return Response.json(true);
+    }
     if(path==='/api/lessons'){
       const input=data?.levels;
       if(!Array.isArray(input) || input.length!==160 || !input.every(v=>Number.isInteger(v)&&v>=0&&v<=4))
@@ -236,17 +264,20 @@ export class PlayerDirectory {
       const active=new Map();
       for(const ws of this.ctx.getWebSockets?.()||[]){
         const value=ws.deserializeAttachment();
-        if(ws.readyState===1 && value) active.set(value.code||value,value.playing?'Playing':'Online');
+        if(ws.readyState!==1 || !value) continue;
+        const code=value.code||value;
+        if(!active.has(code) || value.playing) active.set(code,value.playing?'Playing':'Online');
       }
       const friends=this.rows(`SELECT p.code,p.name,l.accepted,l.sender,
-        s.avatar,s.frame,s.title,
+        s.avatar,s.frame,s.title,seen.expires AS onlineUntil,
         EXISTS(SELECT 1 FROM invites i WHERE i.recipient=p.code AND i.sender=? AND i.room=? AND i.expires>?) AS sent
         FROM links l JOIN profiles p ON p.code=CASE WHEN l.a=? THEN l.b ELSE l.a END
         LEFT JOIN looks s ON s.player=p.code AND l.accepted=1
+        LEFT JOIN presence seen ON seen.player=p.code AND l.accepted=1
         WHERE l.a=? OR l.b=? ORDER BY p.name`,id,String(data.room||''),Date.now(),id,id,id);
-      return Response.json(friends.map(({avatar,frame,title,...friend})=>{
+      return Response.json(friends.map(({avatar,frame,title,onlineUntil,...friend})=>{
         if(friend.accepted){
-          friend.presence=active.get(friend.code)||'Offline';
+          friend.presence=active.get(friend.code)||(onlineUntil>Date.now()?'Online':'Offline');
           if(avatar) friend.look={avatar,frame,title};
         }
         return friend;

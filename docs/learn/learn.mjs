@@ -519,6 +519,18 @@ document.addEventListener('keydown',e=>{
 });
 for(const letter of columns)$('cols').append(make('span','',letter));
 for(const number of digits)$('rows').append(make('span','',number));
+// The lesson screen is a separate document without the lobby activity stream.
+function reportLearning(){
+  const token=localStorage.getItem('sudoku-login');
+  if(!token || document.hidden || !navigator.onLine)return;
+  fetch('/api/presence',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}).catch(()=>{});
+}
+if(profile){
+  reportLearning();
+  setInterval(reportLearning,20000);
+  document.addEventListener('visibilitychange',reportLearning);
+  window.addEventListener('online',reportLearning);
+}
 window.addEventListener('online',sync);
 window.addEventListener('storage',e=>{
   if(!e.key||e.key==='duel-reduce')preferences();

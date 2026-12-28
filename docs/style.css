@@ -482,29 +482,29 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
 
 #profileContent .friend-row {
   display:grid;
-  grid-template-columns:40px minmax(0,1fr) auto;
-  gap:6px 12px;
-  padding:12px 8px 12px 15px;
-  border-radius:14px;
+  grid-template-columns:40px minmax(0,1fr) 88px;
+  align-items:center;
+  gap:8px 12px;
+  padding:12px;
+  border-radius:16px;
   margin-bottom:8px;
 }
 .friend-row .face { position:relative; width:40px; height:40px; }
 .friend-row .face::after {
   content:"";
   position:absolute;
-  right:-3px;
-  bottom:-2px;
-  width:10px;
-  height:10px;
+  right:-4px;
+  bottom:-3px;
+  width:11px;
+  height:11px;
   border-radius:50%;
   border:2px solid var(--soft);
   background:#9199ab;
 }
-.friend-row[data-presence=Online] .face::after { background:#28ce84; }
-.friend-row[data-presence=Playing] .face::after { background:#ffb635; }
-.friend-name,.friend-controls { display:flex; align-items:center; gap:4px; }
-.friend-name { flex-wrap:wrap; gap:4px 8px; overflow-wrap:anywhere; }
-.friend-name strong { font-size:1rem; line-height:1.25; }
+.friend-row:is([data-presence=Online],[data-presence=Playing]) .face::after { background:#28ce84; }
+.friend-row .friend-info { min-width:0; overflow-wrap:anywhere; }
+.friend-name { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; }
+.friend-name strong { min-width:0; font-size:1rem; line-height:1.25; }
 .friend-name small {
   border-radius:6px;
   padding:2px 6px;
@@ -513,29 +513,42 @@ body:has(#home:not([hidden]),#lobby:not([hidden]),#challenge:not([hidden])) #ava
   font-size:.72rem;
   font-weight:650;
 }
-#profilePanel #profileContent .friend-row button.presence { padding:5px 0 0; line-height:1.35; }
+#profilePanel #profileContent .friend-row button.presence {
+  max-width:100%; white-space:normal; overflow-wrap:anywhere; padding:5px 0 0; line-height:1.35;
+}
+.friend-controls {
+  display:grid; grid-template-columns:44px 44px; align-items:center;
+  justify-self:end; max-width:100%;
+}
+#profileContent .friend-row:has(.send-invite) { grid-template-columns:40px minmax(0,1fr); }
+.friend-controls:has(.send-invite) {
+  grid-column:2/-1; grid-template-columns:44px minmax(0,auto) 44px; gap:4px;
+}
+.friend-controls .send-invite { min-width:0; white-space:normal; overflow-wrap:anywhere; }
 @media (max-width:520px) {
-  #profileContent .friend-row { grid-template-columns:34px minmax(0,1fr) auto; gap:6px 9px; padding:11px 4px 11px 12px; }
+  #profileContent .friend-row { grid-template-columns:34px minmax(0,1fr) 88px; column-gap:9px; padding:11px 8px 11px 12px; }
+  #profileContent .friend-row:has(.send-invite) { grid-template-columns:34px minmax(0,1fr); }
   .friend-row .face { width:34px; height:34px; }
-  .friend-controls { gap:0; }
-  .friend-controls:has(.send-invite) { grid-column:2/-1; justify-self:end; }
 }
 @media (max-width:360px) {
-  .friend-controls { grid-column:2/-1; justify-self:end; }
+  #profileContent .friend-row { grid-template-columns:34px minmax(0,1fr); }
+  .friend-controls { grid-column:2/-1; }
 }
-#profilePanel .friend-icon { display:grid; place-items:center; flex:0 0 40px; height:44px; padding:0; background:transparent; }
+#profilePanel #profileContent .friend-icon {
+  display:grid; place-items:center; width:44px; height:44px; padding:0; background:transparent;
+}
 .friend-icon::before { content:""; width:30px; height:30px; border-radius:7px; grid-area:1/1; }
 .friend-remove::before { background:#aa3648; }
-.friend-stats::before { background:#d4e5d8; }
+.friend-stats::before { background:var(--piece); }
 .friend-icon::after { content:""; width:16px; height:16px; grid-area:1/1; }
 .friend-remove::after {
   background:linear-gradient(45deg,transparent 44%,white 44% 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,white 44% 56%,transparent 56%);
   width:12px; height:12px;
 }
 .friend-stats::after {
-  background:linear-gradient(var(--teal),var(--teal)) left bottom/4px 7px,
-             linear-gradient(var(--teal),var(--teal)) center bottom/4px 11px,
-             linear-gradient(var(--teal),var(--teal)) right bottom/4px 16px;
+  background:linear-gradient(var(--piece-ink),var(--piece-ink)) left bottom/4px 7px,
+             linear-gradient(var(--piece-ink),var(--piece-ink)) center bottom/4px 11px,
+             linear-gradient(var(--piece-ink),var(--piece-ink)) right bottom/4px 16px;
   background-repeat:no-repeat;
 }
 
