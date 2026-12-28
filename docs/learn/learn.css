@@ -117,6 +117,7 @@ progress::-moz-progress-bar{background:var(--tone)}
 .cell.zone{background:#dcecff}
 .cell.peer{background:#dcecff}
 .cell.zone:where(.peer){background:#c2dfff}
+.cell.clue{color:#00675e;font-weight:780}
 .cell.same{background:#a9d2fa;color:#123664}
 .cell.selected{background:#80bafa;color:#123664}
 #play:has(#rule[hidden]) #notes[aria-pressed=true]{background:var(--tone);color:#102433}

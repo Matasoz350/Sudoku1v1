@@ -106,6 +106,39 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    press(nodes['stone'+index]);
  }
  const lesson=Math.floor(n/4)+1, final=lesson===10;
+ const info=analyze(t,o);
+ const marked=cls=>board.children.flatMap((c,i)=>c.className.split(' ').includes(cls)?[i]:[]);
+ if(lesson<=3){
+   if(t<2){
+     const clues=marked('clue');
+     assert.deepEqual(clues,board.children.flatMap((_,i)=>+o.g[i]&&info.region.includes(i)?[i]:[]));
+     assert.equal(new Set(clues.map(i=>o.g[i])).size,8);
+     assert.ok(!clues.some(i=>+o.g[i]===o.a[0]));
+   }else if(t===2){
+     const blockers=marked('witness');
+     assert.ok(blockers.length>0&&blockers.every(i=>+o.g[i]===o.d[0]));
+     assert.deepEqual(info.region.filter(i=>!+o.g[i]&&!blockers.some(j=>sees(i,j))),[o.x]);
+     assert.equal(mood.textContent,info.focus);
+     if(n===0){
+       assert.deepEqual(blockers.map(pos),['i1','d3','a4','h6','f8']);
+       assert.equal(mood.textContent,'Where does 7 go in row 5?');
+       press(board.children[1]);
+       assert.deepEqual(marked('witness'),blockers);
+       assert.deepEqual(marked('goal'),[40]);
+       press(board.children[40]);
+     }
+   }else{
+     assert.equal(mood.textContent,info.focus);
+     assert.deepEqual(marked('witness'),[...o.p].sort((a,b)=>a-b));
+     const gold=board.children.flatMap((c,i)=>c.children.filter(el=>el.className==='hot').map(el=>[i,el.textContent]));
+     assert.ok(gold.length>0&&gold.every(([i,v])=>o.p.includes(i)&&o.d.includes(v)));
+     if(t===11||t===14)assert.deepEqual(gold.map(([i])=>i),[o.p[0],o.p.at(-1)].sort((a,b)=>a-b));
+     if(t===15)assert.deepEqual(gold.map(([i])=>i),[o.p[0],o.p[0]]);
+   }
+ }else if(t<3){
+   assert.deepEqual(marked('clue'),[]);
+   assert.deepEqual(marked('witness'),[]);
+ }
  if(t===1&&!final){
    press(nodes.notes);
    assert.equal(board.children[o.x].children.length,0);
@@ -123,7 +156,6 @@ for(let t=0;t<16;t++)for(let n=0;n<40;n++){
    assert.equal(pad.hidden,false);
    assert.equal(board.children[54]['aria-label'],'a7 empty');
  }
- const info=analyze(t,o);
  if(lesson<=3){
    assert.equal(pad.hidden,false);
    assert.ok(pad.children.every(b=>!b.disabled));

@@ -363,6 +363,13 @@ function explainMiss(q){
   if(exercise.p.includes(i)&&topic!==6&&topic!==13)return tr("That note helps form the pattern. Look for its effect outside the highlighted cells.");
   return tr("This pattern does not rule out {0} at {1}. {2}", v, pos(i), info.hint);
 }
+// Gold notes explain the pattern. Leave the elimination for the player.
+function teachingNote(i,v){
+  const {p,d}=exercise;
+  if(topic===15)return i===p[0]; // Both choices at the start of the fork.
+  if(topic===11||topic===14)return (i===p[0]||i===p.at(-1))&&v===d[0];
+  return d.includes(v);
+}
 function render(){
   const q=challenge(),{d,g}=exercise;
   const solved=phase==='solved',reveal=phase==='reveal',finished=solved||reveal;
@@ -375,7 +382,9 @@ function render(){
   const assisted=!final&&(finished||hint>0||phase==='wrong');
   const guided=assisted||lesson<=5;
   const goal=hunt?(topic===11?exercise.p[1]:-1):(!q.free||assisted?target:-1);
-  const showPattern=!final&&(topic!==2||assisted)&&(guided||(lesson===6&&id%4===0)||(lesson===8&&topic>=3)||found.size>0||trace);
+  // Start Hidden Singles with the same blockers shown in the worked solution.
+  // Leave the target empty and let later lessons ask players to find the digit.
+  const showPattern=!final&&(topic!==2||early||assisted)&&(guided||(lesson===6&&id%4===0)||(lesson===8&&topic>=3)||found.size>0||trace);
   const mark=hunt?(reveal||hint>1?hunt.targets:[...found]):trace?path.slice(0,step).map(([i])=>i):showPattern?proof.pattern:[];
   const focus=proof.filter;
   const filter=focus.length&&!showAll&&(hunt?hint>0||reveal:guided);
@@ -405,12 +414,10 @@ function render(){
   else if(moves)speak(final?tr("Your turn"):tr("Find a placement"),tr("Use {0} to find a cell and its digit.{1}", topics[topic][0], proof.place?'':tr(" Look for a single after eliminating notes.")));
   else if(trace)speak(tr("{0} · Step {1} of {2}", topic===14?tr("Trace the chain"):tr("Path {0} of 2", branch+1), step, path.length-1),q.intro);
   else if(early){
-    const clue=[
-      tr("Check the blue area. Which digit from 1 to 9 is missing?"),
-      tr("Check the yellow cell’s row, column and box. Which digit is still available?"),
-      tr("Look at the blue area. Which digit can go only in the yellow cell?")
-    ][topic]||topics[topic][2];
-    speak(topics[topic][1],lesson===1?topics[topic][2]:clue);
+    if(topic===0)speak(info.focus,tr("Count the teal digits from 1 to 9. Which one is missing?"));
+    else if(topic===1)speak(topics[topic][1],tr("The teal digits share a row, column or box with the yellow cell. Which digit is missing?"));
+    else if(topic===2)speak(info.focus,tr("Each teal {0} rules out its row, column and box. Can you see why only the yellow cell works?", d[0]));
+    else speak(info.focus,topics[topic][2]);
   }
   else if(q.free)speak(topics[topic][1],info.place?tr("Find the digit both paths force in the teal pattern."):tr("Use the teal pattern to rule out a pencil mark."));
   else if(topic===15)speak(tr("Bring the paths together"),info.focus);
@@ -432,6 +439,8 @@ function render(){
     const given=boardValues[i],selected=!hunt&&finished&&i===target;
     cell.disabled=phase!=='ask'||!!hunt&&found.has(i);
     if(area.includes(i))cell.classList.add('zone');
+    // Keep the blue unit visible when every given in it is a clue.
+    if(early&&topic<2&&+g[i]&&area.includes(i))cell.classList.add('clue');
     if(mark.includes(i))cell.classList.add('witness');
     if(i===goal)cell.classList.add('goal');
     if(given&&!+g[i])cell.classList.add('extra');
@@ -455,7 +464,11 @@ function render(){
           if(!showAll&&topic===2&&!area.includes(i))continue;
           if(filter&&!focus.includes(v)&&!selected&&(hunt||q.i!==i))continue;
         }
-        const hot=(!hunt||hint||reveal)&&guided&&(topic!==2||assisted)&&(focus.includes(v)||(mark.includes(i)&&d.includes(v)&&topic!==15));
+        // On the first boards distinguish the pattern from the note to remove.
+        // For a wing or chain, emphasize the shared end digit or the starting fork.
+        const hot=early&&topic>2
+          ? mark.includes(i)&&teachingNote(i,v)
+          : (!hunt||hint||reveal)&&guided&&(topic!==2||assisted)&&(focus.includes(v)||(mark.includes(i)&&d.includes(v)&&topic!==15));
         const removed=cut&&selected&&info.answers.some(([j,ds])=>j===i&&ds.includes(v));
         const note=make('span',removed?'cut':hot?'hot':'',v);
         if(v===activeDigit)note.classList.add('note-match');
