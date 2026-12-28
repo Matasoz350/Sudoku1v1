@@ -555,6 +555,8 @@ globalThis.duelMessages = {
   "Thumbs up": ["Šaunu", "Pulgar arriba", "Pouce en l’air", "Daumen hoch"],
   "Tile Rush": ["Langelių kova", "Conquista", "Conquête", "Felderjagd"],
   "Tile Rush tiles": ["Užimti langeliai", "Casillas conquistadas", "Cases conquises", "Eroberte Felder"],
+  "Tiles": ["Langeliai", "Casillas", "Cases", "Felder"],
+  "Time": ["Laikas", "Tiempo", "Temps", "Zeit"],
   "Time’s up": ["Laikas baigėsi", "Se acabó el tiempo", "Temps écoulé", "Zeit abgelaufen"],
   "Today · Medium": ["Šiandien · Vidutinis", "Hoy · Medio", "Aujourd’hui · Moyen", "Heute · Mittel"],
   "Toggle note ": ["Perjungti pastabą ", "Alternar nota ", "Basculer la note ", "Notiz umschalten "],

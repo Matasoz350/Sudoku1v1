@@ -227,6 +227,35 @@
     await ready;
   }
   function time(ms) {const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+  const modeIcons={'1v1 Duel':'duelTab','Co-op':'coopTab','Tile Rush':'sharedTab',Tournament:'tournamentTab',Daily:'dailyOpen',Solo:'solo'};
+  function historyItem(match,dates) {
+    const item=el('li'), header=el('div'), details=el('dl');
+    header.className='match-heading';
+    details.className='match-details';
+    const icon=$(modeIcons[match.mode])?.querySelector('svg')?.cloneNode(true);
+    if(icon) {
+      icon.setAttribute('aria-hidden','true');
+      header.append(icon);
+    }
+    const result=el('span',tr(match.outcome)+(match.place?' · #'+match.place:''));
+    result.className='match-result';
+    result.dataset.outcome=match.outcome;
+    const date=el('time',dates.format(match.ended));
+    date.dateTime=new Date(match.ended).toISOString();
+    const meta=el('small',tr(match.level)+' · ');
+    meta.append(date);
+    header.append(el('strong',tr(match.mode)),result,meta);
+    function stat(label,value) {
+      const pair=el('div');
+      pair.append(el('dt',label),el('dd',value));
+      details.append(pair);
+    }
+    if(match.solve!=null) stat(tr("Time"),time(match.solve));
+    stat(tr("Tiles"),match.tiles);
+    stat(tr("Mistakes"),match.mistakes);
+    item.append(header,details);
+    return item;
+  }
   async function show(page,friend=null,activity=null) {
     const version=++revision;
     try {
@@ -377,18 +406,8 @@
         if(history.length){
           const list=el('ol');
           list.className='match-history';
-          for(const match of history){
-            const item=el('li'), header=el('div'), details=el('div');
-            header.className='match-heading';
-            details.className='match-details';
-            header.append(el('strong',tr(match.mode)),el('span',tr(match.outcome)+(match.place?' · #'+match.place:'')));
-            const date=new Date(match.ended).toLocaleDateString(document.documentElement.lang,{day:'numeric',month:'short',year:'numeric'});
-            item.append(header,el('small',tr(match.level)+' · '+date));
-            if(match.solve!=null) details.append(el('span',tr("{0} solve", time(match.solve))));
-            details.append(el('span',match.tiles+(match.tiles===1?tr(" tile"):tr(" tiles"))),el('span',match.mistakes+(match.mistakes===1?tr(" mistake"):tr(" mistakes"))));
-            item.append(details);
-            list.append(item);
-          }
+          const dates=new Intl.DateTimeFormat(document.documentElement.lang,{day:'numeric',month:'short',year:'numeric'});
+          for(const match of history) list.append(historyItem(match,dates));
           rows.push(list);
         }
         if(!history.length)rows.push(el('p',tr("No recorded games yet.")));

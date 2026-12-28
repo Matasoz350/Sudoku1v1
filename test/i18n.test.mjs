@@ -16,13 +16,16 @@ function page(store){
     getAttribute(name){return this[name];}
     append(...children){this.children.push(...children);}
     replaceChildren(...children){this.children=children;}
+    removeAttribute(name){delete this[name];}
+    cloneNode(){return new Element();}
     focus(){}
     after(node){this.nextElementSibling=node;}
     classList={toggle(){},contains(){return true;}};
-    querySelector(selector){return selector===':scope > svg'?new Element():null;}
-    querySelectorAll(){return [settings];}
+    querySelector(selector){return (selector===':scope > svg'||selector==='svg')?new Element():null;}
+    querySelectorAll(){return [settings,stats];}
   }
-  const settings = new Element();
+  const settings = new Element(), stats = new Element();
+  stats.dataset.page='stats';
   settings.dataset.page='settings';
   for(const [,id] of read('index.html').matchAll(/\bid="([^"]+)"/g)) nodes[id]=new Element();
   const home={data:' Play solo '};
@@ -42,7 +45,7 @@ function page(store){
   });
   for (const file of ['messages.js','i18n.js']) runInContext(read(file),ctx);
   for (const file of ['game.js','lesson.js','extras.js','profiles.js']) runInContext(read(file),ctx);
-  return {nodes,settings,home,document,ctx};
+  return {nodes,settings,stats,home,document,ctx};
 }
 
 test('Settings switches text, translated attributes and locale without changing progress',async()=>{
@@ -99,4 +102,33 @@ test('each translation preserves the original variables and all lesson prompts h
       assert.ok(Object.hasOwn(ctx.duelMessages,text.replaceAll('&amp;','&')),text);
     }
   }
+});
+
+test('match history translates results and keeps the remaining stats aligned without a solve time',async()=>{
+  const store=new Map([['duel-language','lt']]);
+  const {nodes,stats,ctx}=page(store);
+  store.set('sudoku-login','test');
+  const match={ended:Date.UTC(2026,11,26,12),level:'Medium',tiles:45,mistakes:0};
+  const history=[
+    {...match,mode:'1v1 Duel',outcome:'Won',solve:332000},
+    {...match,mode:'Tournament',outcome:'Eliminated',place:3,solve:null}
+  ];
+  ctx.performance=performance;
+  ctx.cancelAnimationFrame=()=>{};
+  ctx.fetch=async path=>({ok:true,json:async()=>path==='/api/me'?{name:'Player'}:{stats:{games:2},history}});
+  await stats.onclick();
+  assert.equal(nodes.profileStatus.textContent,'');
+  const list=nodes.profileContent.children.at(-1).children[0];
+  assert.equal(list.className,'match-history');
+  const [duel,tournament]=list.children;
+  const [icon,mode,result,meta]=duel.children[0].children;
+  assert.equal(icon['aria-hidden'],'true');
+  assert.equal(mode.textContent,'Dvikova');
+  assert.equal(result.textContent,'Pergalė');
+  assert.equal(result.dataset.outcome,'Won');
+  assert.equal(meta.children[0].dateTime,new Date(match.ended).toISOString());
+  const pairs=row=>row.children[1].children.map(pair=>pair.children.map(node=>node.textContent));
+  assert.deepEqual(pairs(duel),[['Laikas','5:32'],['Langeliai',45],['Klaidos',0]]);
+  assert.equal(tournament.children[0].children[2].textContent,'Iškrito · #3');
+  assert.deepEqual(pairs(tournament),[['Langeliai',45],['Klaidos',0]]);
 });
