@@ -343,14 +343,42 @@ test('reconnecting only restores member sections for signed-in players',async()=
     ctx.WebSocket=class{close(){}};
     await launch();
     checkProfileMenu(nodes,signedIn);
+    assert.equal(nodes.profileAccess.hidden,signedIn);
     ctx.setOfflineMode(true);
+    assert.ok(nodes.profileAccess.hidden);
     checkProfileMenu(nodes,false);
     ctx.setOfflineMode(false);
     ctx.setOfflineMode(false);
     checkProfileMenu(nodes,signedIn);
+    assert.equal(nodes.profileAccess.hidden,signedIn);
     store.delete('sudoku-login');
     ctx.window.dispatchEvent(Object.assign(new Event('storage'),{key:'sudoku-login'}));
+    assert.equal(nodes.profileAccess.hidden,false);
     checkProfileMenu(nodes,false);
+  }
+});
+
+test('guest Profile shortcuts open the right form and return to Profile on Back or success',async()=>{
+  for(const signin of [true,false]){
+    const {nodes,ctx,launch}=page(new Map([['duel-welcome-seen','1']]));
+    await launch();
+    await nodes.openProfile.onclick();
+    const shortcut=nodes[signin?'profileSignIn':'profileSignUp'];
+    assert.ok(!nodes.profileMenu.hidden&&!nodes.profileAccess.hidden);
+    await shortcut.onclick();
+    assert.ok(nodes.profileMenu.hidden&&!nodes.profileGuest.hidden);
+    assert.equal(nodes.signup.hidden,signin);
+    assert.equal(nodes.signin.hidden,!signin);
+    await nodes.profileBack.onclick();
+    assert.ok(nodes.profilePanel.open&&!nodes.profileMenu.hidden&&!nodes.profileAccess.hidden);
+    checkProfileMenu(nodes,false);
+    await shortcut.onclick();
+    ctx.WebSocket=class{};
+    ctx.fetch=async()=>({ok:true,json:async()=>({name:'Test',username:'Test',code:'test',token:'session'})});
+    nodes[signin?'signin':'signup'].onsubmit({preventDefault(){}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(nodes.profilePanel.open&&!nodes.profileMenu.hidden&&nodes.profileAccess.hidden);
+    checkProfileMenu(nodes,true);
   }
 });
 

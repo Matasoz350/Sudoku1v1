@@ -150,6 +150,19 @@ body:has(#home:not([hidden])) header #openProfile { min-width:0 }
 #localFallback{display:inline-flex;align-items:center;min-height:44px;color:var(--link,var(--accent));font-weight:750}
 html.offline :is(#create,#openCodeEntry,#dailyOpen):disabled,
 #profileMenu button:disabled{opacity:.42}
+#profileAccess {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 10px;
+  margin-top:14px; text-align:center;
+}
+#profileAccess p { grid-column:1/-1; margin:0; color:var(--quiet); font-size:.9rem; line-height:1.3; text-wrap:balance }
+#profilePanel #profileAccess button {
+  display:block; min-height:44px; padding:9px 6px; border:0; border-radius:14px;
+  background:var(--soft); color:var(--ink); text-align:center; font-weight:700;
+  outline:none; text-decoration:none; overflow-wrap:anywhere;
+}
+#profilePanel #profileAccess #profileSignIn { background:var(--accent); color:white }
+#profileAccess button::after { content:none }
+#profileAccess button:is(:active,:focus-visible) { filter:brightness(.82) }
 html.offline #activityBell,html.offline #activityBanner{display:none!important}
 
 

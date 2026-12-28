@@ -482,6 +482,7 @@ globalThis.duelMessages = {
   "Shared progress": ["Bendra pažanga", "Progreso conjunto", "Progression commune", "Gemeinsamer Fortschritt"],
   "Sign in": ["Prisijungti", "Iniciar sesión", "Se connecter", "Anmelden"],
   "Sign in through Profile to collect medals and compare times with friends.": ["Prisijunk profilyje, kad rinktum medalius ir lygintum laiką su draugais.", "Inicia sesión en Perfil para ganar medallas y comparar tiempos con amigos.", "Connecte-toi dans Profil pour gagner des médailles et comparer tes temps avec tes amis.", "Melde dich im Profil an, um Medaillen zu sammeln und Zeiten mit Freunden zu vergleichen."],
+  "Sign in to unlock all profile features.": ["Prisijunk, kad atrakintum visas profilio funkcijas.", "Inicia sesión para desbloquear todas las funciones del perfil.", "Connecte-toi pour débloquer toutes les fonctionnalités du profil.", "Melde dich an, um alle Profilfunktionen freizuschalten."],
   "Sign in to add this player as a friend.": ["Prisijunk, kad pridėtum šį žaidėją prie draugų.", "Inicia sesión para añadir a este jugador.", "Connecte-toi pour ajouter ce joueur.", "Melde dich an, um diesen Freund hinzuzufügen."],
   "Sign in to your profile": ["Prisijunk prie profilio", "Inicia sesión en tu perfil", "Connecte-toi à ton profil", "Melde dich bei deinem Profil an"],
   "Sign out": ["Atsijungti", "Cerrar sesión", "Se déconnecter", "Abmelden"],

@@ -8,7 +8,7 @@
   let directAuth=false;
   function accountAccess(){
     const signedIn=!!key();
-    $('accountLinks').hidden=offlineOnly||signedIn;
+    $('accountLinks').hidden=$('profileAccess').hidden=offlineOnly||signedIn;
     for(const button of panel.querySelectorAll('[data-page]')){
       if(memberPages.has(button.dataset.page))button.disabled=offlineOnly||!signedIn;
     }
@@ -26,14 +26,16 @@
     localStorage.setItem(welcomeSeen,'1');
   },{once:true});
   $('playGuest').onclick=()=>welcome.close();
-  function startAccount(signin){
+  function startAccount(signin,fromProfile=false){
     if(welcome.open)welcome.close();
     if(offlineOnly||key())return;
     // A home shortcut may be tapped while the first connection check is pending.
     localStorage.setItem(welcomeSeen,'1');
     authTab(signin);
-    return run(()=>open(false,'account',true));
+    return run(()=>fromProfile?show('account'):open(false,'account',true));
   }
+  $('profileSignIn').onclick=()=>startAccount(true,true);
+  $('profileSignUp').onclick=()=>startAccount(false,true);
   $('homeSignUp').onclick=$('welcomeSignUp').onclick=()=>startAccount(false);
   $('homeSignIn').onclick=$('welcomeSignIn').onclick=()=>startAccount(true);
   accountAccess();
