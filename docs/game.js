@@ -23,6 +23,9 @@ if (room && params.has('practice')) {
   }
 }
 const soloRequested = params.has('solo');
+const localOnly = room ? soloRequested && params.has('offline') : params.get('setup')==='offline';
+let checkingConnection;
+let offlineOnly = localOnly || (!room && globalThis.navigator?.onLine===false);
 let socket, state, selected = -1, offset = 0, retry, nextSync = 0, online = false;
 let leavingRoom = false;
 let pencil = false, sequence = 0, resultShown = false;
@@ -62,30 +65,41 @@ function soloSave(slot) {
 }
 function savedGame(){
   const slot=resumeSlot(),offline=soloSave(slot+':local');
-  return (!navigator.onLine && offline)||soloSave(slot)||offline;
+  return offlineOnly ? offline : soloSave(slot)||offline;
 }
 let continueRevision=0;
 function showContinue(){
   $('continueGame').hidden=!savedGame();
 }
-async function refreshContinue() {
+async function refreshContinue(signal) {
   const revision=++continueRevision;
   const token=localStorage.getItem('sudoku-login'), slot=resumeSlot();
   showContinue();
-  if(room || !token || !navigator.onLine || document.hidden) return;
+  if(room || !token || offlineOnly || !navigator.onLine || document.hidden) return;
   const previous=new URLSearchParams(soloSave(slot) || '').get('room');
   try {
-    const saved=await window.playerAPI('continue',{previous},token);
-    if(revision!==continueRevision || token!==localStorage.getItem('sudoku-login') || slot!==resumeSlot()) return;
+    const saved=await window.playerAPI('continue',{previous},token,signal);
+    if(offlineOnly || revision!==continueRevision || token!==localStorage.getItem('sudoku-login') || slot!==resumeSlot()) return;
     if(saved.room) localStorage.setItem(slot,'?room='+saved.room+'&solo=1');
     else localStorage.removeItem(slot);
     showContinue();
-  } catch { /* Keep the last known save if the server is unreachable. */ }
+  } catch {
+    // A failed manual check must not navigate to an unreachable cloud room.
+    if(signal && !signal.aborted && revision===continueRevision)setOfflineMode(true);
+  }
 }
 $('continueGame').onclick = async () => {
   const token=localStorage.getItem('sudoku-login');
   // Recheck before opening in case another device just replaced this game.
-  await refreshContinue();
+  if(!offlineOnly && token){
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),1800);
+    try { await refreshContinue(controller.signal); }
+    finally { clearTimeout(timeout); }
+    // Never open a different save because the network changed mid-tap.
+    if(controller.signal.aborted){setOfflineMode(true);return;}
+    if(offlineOnly)return;
+  }
   if(token!==localStorage.getItem('sudoku-login')) return;
   const saved = savedGame();
   if (saved) {
@@ -93,9 +107,7 @@ $('continueGame').onclick = async () => {
     location.search = saved;
   }
 };
-window.addEventListener('pageshow',refreshContinue);
-window.addEventListener('online',refreshContinue);
-window.addEventListener('offline',showContinue);
+window.addEventListener('pageshow',()=>refreshContinue());
 window.addEventListener('storage',event=>{
   if(!event.key || event.key.startsWith('duel-unfinished:')) showContinue();
 });
@@ -790,7 +802,7 @@ function createRoom(solo = false, tournament = '', shared = false, coop = false,
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   const id = solo ? crypto.randomUUID() : Array.from(bytes, byte => alphabet[byte % 32]).join(''); sessionStorage.setItem('duel-create',id);
   if (!room || !$('home').hidden || !$('challenge').hidden) sessionStorage.setItem('duel-level',tournament ? setupChoice('startLevel') : setupChoice('difficulty'));
-  location.search='?room='+id+(solo ? '&solo=1'+(extra||(!navigator.onLine?'&offline=1':'')) : shared ? '&shared=1' : coop ? '&coop=1' : tournament ? '&tournament='+tournament : '');
+  location.search='?room='+id+(solo ? '&solo=1'+(extra||(offlineOnly||!navigator.onLine?'&offline=1':'')) : shared ? '&shared=1' : coop ? '&coop=1' : tournament ? '&tournament='+tournament : '');
 }
 function setupChoice(group) {
   return document.querySelector('#challenge input[name="'+group+'"]:checked').value;
@@ -859,7 +871,7 @@ function openSetup(solo) {
   challengeTab(false);
   $('challengeTabs').hidden = solo;
   $('setupTitle').textContent = solo ? tr("Solo Sudoku") : tr("Challenge a friend");
-  if (solo) $('makeRoom').textContent = tr("Start puzzle");
+  if (solo) $('makeRoom').textContent = offlineOnly ? tr("Play offline") : tr("Start puzzle");
   $('setupTitle').focus({preventScroll:true});
 }
 $('create').onclick = () => openSetup(false);
@@ -867,7 +879,21 @@ $('coopTab').onclick = () => challengeTab(false,false,true);
 $('sharedTab').onclick = () => challengeTab(false,true);
 $('duelTab').onclick = () => challengeTab(false);
 $('tournamentTab').onclick = $('format').onchange = () => challengeTab(true);
-$('makeRoom').onclick = () => createRoom($('challengeTabs').hidden, $('tournamentOptions').hidden ? '' : setupChoice('format'), $('sharedTab').getAttribute('aria-pressed') === 'true', $('coopTab').getAttribute('aria-pressed') === 'true');
+$('makeRoom').onclick = async () => {
+  const solo=$('challengeTabs').hidden;
+  // A fast tap during startup must not send a local player to a stalled lobby.
+  if(!offlineOnly && checkingConnection){
+    $('makeRoom').disabled=true;
+    try { await checkingConnection.ready; }
+    finally { $('makeRoom').disabled=false; }
+    if($('challenge').hidden || solo!==$('challengeTabs').hidden)return;
+  }
+  if(offlineOnly){
+    if(solo)offlineButton.click();
+    return;
+  }
+  createRoom(solo, $('tournamentOptions').hidden ? '' : setupChoice('format'), $('sharedTab').getAttribute('aria-pressed') === 'true', $('coopTab').getAttribute('aria-pressed') === 'true');
+};
 $('solo').onclick = () => openSetup(true);
 $('again').onclick = () => $('result').showModal();
 $('rematch').onclick = () => {
@@ -957,11 +983,16 @@ if (room) {
   screen(soloRequested ? 'soloLoading' : 'lobby');
   $('ready').disabled=true; $('invite').disabled=true;
   $('wait').textContent=tr("Connecting to the match…");
-  if (location.hostname.endsWith('.github.io') && !window.SUDOKU_SERVER)
+  if (soloRequested && !params.has('offline')) {
+    if (!navigator.onLine) $('localFallback').hidden=false;
+    else setTimeout(()=>{if(!state?.board)$('localFallback').hidden=false;},2000);
+  }
+  if (!localOnly && location.hostname.endsWith('.github.io') && !window.SUDOKU_SERVER)
     status(tr("Multiplayer setup is incomplete. Set the Worker URL in docs/config.js."));
   else window.addEventListener("DOMContentLoaded",connect,{once:true});
 }
-if (!room && ['duel','shared','tournament','coop'].includes(params.get('setup'))) {
+if (!room && localOnly) openSetup(true);
+if (!room && !offlineOnly && ['duel','shared','tournament','coop'].includes(params.get('setup'))) {
   openSetup(false);
   challengeTab(params.get('setup') === 'tournament',params.get('setup') === 'shared',params.get('setup') === 'coop');
 }

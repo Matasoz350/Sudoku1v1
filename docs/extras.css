@@ -145,10 +145,12 @@ body:has(#home:not([hidden])) header #openProfile { min-width:0 }
 #profilePanel .sound-setting+.sound-setting{margin-top:7px}
 #race .board-top h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #race #rushScoreboard:not([hidden]) ~ .board-stats{padding-right:92px}
-@media (prefers-reduced-motion:no-preference){
- .launching:not(.still) body::after{content:'';position:fixed;inset:0;background:var(--paper) url('./icons/duel-180.png') no-repeat center / 82px;pointer-events:none;z-index:99;animation:splash .68s var(--ease) both}
-}
-@keyframes splash{0%{scale:1.15}55%{scale:1;opacity:1}100%{scale:1.25;opacity:0}}
+#offlineNotice{margin:0;color:var(--quiet);font-size:.87rem;line-height:1.45}
+#offlineNotice strong{display:block;color:var(--ink);font-size:1rem}
+#localFallback{display:inline-flex;align-items:center;min-height:44px;color:var(--link,var(--accent));font-weight:750}
+html.offline :is(#create,#openCodeEntry,#dailyOpen,#profileMenu button):disabled{opacity:.42}
+html.offline #activityBell,html.offline #activityBanner{display:none!important}
+
 
 @media (orientation:landscape) and (any-pointer:coarse) {
   #race:not([hidden]) { padding-top:8px }

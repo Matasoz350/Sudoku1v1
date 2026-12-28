@@ -5,7 +5,7 @@ import {createContext,runInContext} from 'node:vm';
 
 const read = file => readFileSync(new URL('../docs/'+file,import.meta.url),'utf8');
 
-function page(store){
+function page(store,onLine=true){
   const nodes = {};
   class Element {
     constructor(tag){this.tag=tag;}
@@ -20,6 +20,7 @@ function page(store){
     removeAttribute(name){delete this[name];}
     cloneNode(){return new Element();}
     focus(){}
+    click(){this.onclick();}
     after(node){this.nextElementSibling=node;}
     classList={toggle(){},contains(){return true;}};
     matches(selector){return selector===this.tag||this.className?.split(' ').some(name=>'.'+name===selector);}
@@ -41,11 +42,11 @@ function page(store){
   const document={
     documentElement:new Element(),title:'Sudoku Duel',
     createTreeWalker:()=>({currentNode:null,nextNode(){return this.currentNode?null:this.currentNode=home;}}),
-    querySelectorAll:q=>q==='[placeholder]'?[nodes.codeInput]:[],
+    querySelectorAll:q=>q==='[placeholder]'?[nodes.codeInput]:q==='#profileMenu [data-page]'?[settings,stats,friends]:[],
     getElementById:id=>nodes[id],createElement:tag=>new Element(tag),createElementNS:()=>new Element(),querySelector:()=>new Element(),addEventListener(){}
   };
   const ctx=createContext({
-    document,NodeFilter:{SHOW_TEXT:4},Event,window:new EventTarget(),navigator:{userAgent:'',onLine:true},URLSearchParams,location:{search:''},sessionStorage:{getItem(){},removeItem(){}},boardAudio:{music(){}},
+    document,NodeFilter:{SHOW_TEXT:4},Event,window:new EventTarget(),navigator:{userAgent:'',onLine},URLSearchParams,location:{search:''},sessionStorage:{getItem(){},removeItem(){}},boardAudio:{music(){}},
     localStorage:{getItem:key=>store.get(key),setItem:(k,v)=>store.set(k,v)},
     AbortController,clearTimeout,MutationObserver:class{},setInterval(){},
 
@@ -224,4 +225,74 @@ test('live friend updates keep the status dot and label in sync without replacin
   assert.equal(checkIns,0);
   socket.onclose({code:1006});
   assert.equal(checkIns,1);
+});
+
+test('offline launch keeps cloud progress intact and offers offline solo and settings',async()=>{
+  const slot='duel-unfinished:guest',cloud='?room=cloud&solo=1';
+  const store=new Map([[slot,cloud],['duel-language','lt']]);
+  const {ctx,nodes,stats,settings,friends}=page(store,false);
+  assert.equal(nodes.offlineNotice.hidden,false);
+  assert.ok(nodes.create.disabled&&nodes.openCodeEntry.disabled&&nodes.dailyOpen.disabled);
+  assert.ok(stats.disabled&&friends.disabled&&!settings.disabled&&!nodes.learn.disabled);
+  assert.ok(nodes.continueGame.hidden);
+  nodes.solo.onclick();
+  assert.equal(nodes.makeRoom.textContent,'Žaisti be interneto');
+  ctx.crypto=crypto;
+  ctx.sessionStorage.setItem=()=>{};
+  ctx.document.querySelector=()=>({value:'Extreme'});
+  nodes.makeRoom.onclick();
+  assert.match(ctx.location.search,/&solo=1&offline=1$/);
+  assert.equal(store.get(slot),cloud);
+});
+
+test('stalled Wi-Fi switches to the local save and restores online options on recovery',async()=>{
+  const slot='duel-unfinished:guest',cloud='?room=cloud&solo=1',local='?room=local&solo=1&offline=1';
+  const {ctx,nodes}=page(new Map([[slot,cloud],[slot+':local',local]]));
+  let timeout;
+  ctx.setTimeout=(fn,ms)=>{assert.equal(ms,1800);timeout=fn;};
+  ctx.fetch=(_,options)=>new Promise((resolve,reject)=>{
+    assert.equal(options.cache,'no-store');
+    assert.equal(options.method,'HEAD');
+    options.signal.addEventListener('abort',()=>reject(Error('timeout')));
+  });
+  ctx.checkConnection();
+  assert.equal(ctx.savedGame(),cloud);
+  nodes.solo.onclick();
+  timeout();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ctx.savedGame(),local);
+  assert.equal(nodes.makeRoom.textContent,'Play offline');
+  assert.ok(nodes.create.disabled);
+  ctx.fetch=async()=>new Response(null,{headers:{'content-type':'text/javascript'}});
+  ctx.checkConnection();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ctx.savedGame(),cloud);
+  assert.equal(nodes.makeRoom.textContent,'Start puzzle');
+  assert.ok(!nodes.create.disabled&&nodes.offlineNotice.hidden);
+  ctx.navigator.onLine=false;
+  ctx.window.dispatchEvent(new Event('offline'));
+  assert.equal(ctx.savedGame(),local);
+  ctx.sessionStorage.setItem=()=>{};
+  await nodes.continueGame.onclick();
+  assert.equal(ctx.location.search,local);
+});
+
+test('starting solo during a stalled startup check opens a local puzzle',async()=>{
+  const {ctx,nodes}=page(new Map());
+  ctx.crypto=crypto;
+  ctx.sessionStorage.setItem=()=>{};
+  ctx.document.querySelector=()=>({value:'Medium'});
+  let timeout;
+  ctx.setTimeout=fn=>{timeout=fn;};
+  ctx.fetch=(_,options)=>new Promise((resolve,reject)=>{
+    options.signal.addEventListener('abort',()=>reject(Error('timeout')));
+  });
+  ctx.checkConnection();
+  nodes.solo.onclick();
+  const tap=nodes.makeRoom.onclick();
+  assert.equal(ctx.location.search,'');
+  timeout();
+  await tap;
+  assert.match(ctx.location.search,/&solo=1&offline=1$/);
+  assert.equal(nodes.makeRoom.disabled,false);
 });

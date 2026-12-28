@@ -3,8 +3,9 @@
   const panel=$('profilePanel'), content=$('profileContent'), status=$('profileStatus');
   let me, section='stats', backClosesActivity=false, inviting=false, revision=0;
   const key=()=>localStorage.getItem('sudoku-login');
-  async function api(path,data={},token=key()) {
-    const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
+  async function api(path,data={},token=key(),signal) {
+    if(offlineOnly)throw new Error(tr("Offline solo"));
+    const response=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});
     const result=await response.json();
     if(!response.ok) throw new Error(result.error||tr("Please try again."));
     return result;
@@ -126,7 +127,7 @@
       banner.hidden=true;
       badge(0);
     }
-    if(!token || document.hidden || !navigator.onLine) return;
+    if(!token || offlineOnly || document.hidden || !navigator.onLine) return;
     const url=new URL('/activity-stream',window.SUDOKU_SERVER || location.origin);
     url.protocol=url.protocol==='https:'?'wss:':'ws:';
     function reconnect() {
@@ -165,6 +166,10 @@
   document.addEventListener('presence',reportPresence);
   document.addEventListener('visibilitychange',connectActivity);
   window.addEventListener('online',connectActivity);
+  window.addEventListener('duel-connection',()=>{
+    connectActivity();
+    if(!offlineOnly)restoreAvatar();
+  });
   window.addEventListener('pageshow',e=>{if(e.persisted)connectActivity();});
   connectActivity();
   function el(tag,text) {
@@ -234,7 +239,7 @@
     const cached=localStorage.getItem('sudoku-profile-name');
     avatar(token && cached);
     if(!token)setFace();
-    if(!token || room) return;
+    if(!token || room || offlineOnly) return;
     try {
       const account=await api('me',{},token);
       if(key()!==token) return;
@@ -318,7 +323,7 @@
     $('profileMember').hidden=true;
     $('profileTitle').textContent=({hub:me?.name || (token && localStorage.getItem('sudoku-profile-name')) || tr("Profile"),career:tr("Player rewards"),stats:tr("Statistics"),friends:tr("Friends"),invites:tr("Activity"),account:tr("Account"),settings:tr("Settings"),guide:tr("How to play")})[page];
     status.textContent='';
-    if(!me && token && (protectedPage || page==='hub')) {
+    if(!offlineOnly && !me && token && (protectedPage || page==='hub')) {
       if(protectedPage) status.textContent=tr("Loading…");
       try {
         const account=await api('me',{},token);

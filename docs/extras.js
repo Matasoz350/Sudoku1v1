@@ -202,7 +202,7 @@ async function versus(friend){
   }catch(e){list.className='';list.textContent=tr(e.message);}
 }
 function openDaily(day){
-  if(!navigator.onLine)return;
+  if(offlineOnly||!navigator.onLine)return;
   const saved=localStorage.getItem(resumeSlot()+':daily:'+day);
   if(saved){sessionStorage.setItem('duel-continue',saved);location.search=saved;return;}
   createRoom(true,'',false,false,'&daily=1');
@@ -226,7 +226,7 @@ $('dailyOpen').onclick=async()=>{
   wrap.className='daily';
   wrap.append(make('h3',weekend?tr("Weekend special · Hard"):tr("Today · Medium")),make('p',tr("One puzzle for everyone. Resets at midnight UTC. Your first finish counts.")));
   const play=action(done?tr("Completed"):localStorage.getItem(resumeSlot()+':daily:'+day)?tr("Continue challenge"):tr("Play today’s puzzle"),()=>openDaily(day),'primary');
-  play.disabled=done||!navigator.onLine;wrap.append(play);
+  play.disabled=done||offlineOnly||!navigator.onLine;wrap.append(play);
   if(!member)wrap.append(make('p',tr("Sign in through Profile to collect medals and compare times with friends.")));
   const month=day.slice(0,7);
   date.setUTCDate(1);
@@ -513,7 +513,7 @@ window.addEventListener('duel-language',()=>{
   if(!$('challenge').hidden){
     const solo=$('challengeTabs').hidden;
     $('setupTitle').textContent=tr(solo?'Solo Sudoku':'Challenge a friend');
-    if(solo)$('makeRoom').textContent=tr('Start puzzle');
+    if(solo)$('makeRoom').textContent=offlineOnly?tr('Play offline'):tr('Start puzzle');
     else challengeTab(...['tournamentTab','sharedTab','coopTab'].map(id=>$(id).getAttribute('aria-pressed')==='true'));
   }
 });
@@ -528,9 +528,60 @@ if(localSave){
       action(tr("Start new puzzle"),()=>createRoom(true,'',false,false,'&offline=1'),'primary'));
   };
 }
-if(!navigator.onLine){
-  $('makeRoom').addEventListener('click',e=>{
-    if($('challengeTabs').hidden){e.stopImmediatePropagation();offlineButton.click();}
-  },true);
+// The browser can report "online" even when Wi-Fi cannot reach the game.
+// This is a menu preference only. Never convert a cloud board into a local one.
+function setOfflineMode(value){
+  const changed=offlineOnly!==value;
+  offlineOnly=value;
+  rootUI.classList.toggle('offline',value);
+  $('offlineNotice').hidden=!value;
+  for(const id of ['create','openCodeEntry','dailyOpen','activityBell'])$(id).disabled=value;
+  for(const button of document.querySelectorAll('#profileMenu [data-page]')){
+    if(!['settings','guide'].includes(button.dataset.page))button.disabled=value;
+  }
+  offlineButton.hidden=value;
+  if(value&&$('joinDialog').open)closeCodeEntry();
+  if(!$('challenge').hidden){
+    if($('challengeTabs').hidden)$('makeRoom').textContent=value?tr("Play offline"):tr("Start puzzle");
+    else if(value)screen('home');
+  }
+  showContinue();
+  if(changed)window.dispatchEvent(new Event('duel-connection'));
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+function checkConnection(){
+  if(room||localOnly)return;
+  if(!navigator.onLine){
+    checkingConnection?.controller.abort();
+    checkingConnection=null;
+    setOfflineMode(true);
+    return;
+  }
+  if(checkingConnection||document.hidden)return;
+  const controller=new AbortController();
+  const probe=checkingConnection={controller};
+  // HEAD bypasses the static cache. Do not fetch a puzzle or wait for login.
+  const timeout=setTimeout(()=>controller.abort(),1800);
+  probe.ready=fetch('./sw.js',{method:'HEAD',cache:'no-store',signal:controller.signal})
+    .then(response=>{
+      if(checkingConnection===probe)
+        setOfflineMode(!response.ok||!/(java|ecma)script/i.test(response.headers.get('content-type')));
+    })
+    .catch(()=>{if(checkingConnection===probe)setOfflineMode(true);})
+    .finally(()=>{
+      clearTimeout(timeout);
+      if(checkingConnection===probe)checkingConnection=null;
+    });
+}
+if(!room){
+  if(offlineOnly)setOfflineMode(true);
+  if(!localOnly){
+    window.addEventListener('offline',checkConnection);
+    window.addEventListener('online',()=>{if(offlineOnly)checkConnection();});
+    document.addEventListener('DOMContentLoaded',checkConnection,{once:true});
+    window.addEventListener('pageshow',event=>{if(event.persisted)checkConnection();});
+    document.addEventListener('visibilitychange',checkConnection);
+    // Retry weak connections even if the device stays connected to Wi-Fi.
+    setInterval(()=>{if(offlineOnly&&navigator.onLine)checkConnection();},12000);
+  }
+}
